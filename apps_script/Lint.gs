@@ -201,6 +201,7 @@ function _runStructureReview_(schemaText, indexHtml, allSlugs) {
 // Creates stubs for broken links and adds orphan notices to un-linked pages.
 function _applyStructuralFixes_(structure, wikiFolder) {
   (structure.missing_pages || []).forEach(function(item) {
+    if (!item.missing_slug) return;
     const slug = item.missing_slug.replace(/\.html$/, '');
     if (readPage_(wikiFolder, slug)) return; // already exists
     writePage_(wikiFolder, slug, _buildStubPage_(item.suggested_title || slug, item.linked_from || ''));
@@ -321,6 +322,7 @@ function _executeMerge_(suggestion, wikiFolder, schemaText, indexHtml) {
 // ---------------------------------------------------------------------------
 
 function _executeSplit_(suggestion, wikiFolder, schemaText, indexHtml) {
+  if (!suggestion.slug) return;
   const slug        = suggestion.slug.replace(/\.html$/, '');
   const originalHtml = readPage_(wikiFolder, slug);
   if (!originalHtml) return;

@@ -106,5 +106,9 @@ function _fetchGenerate_(body) {
   if (code !== 200) throw new Error(`Gemini API error ${code}: ${text}`);
 
   const result = JSON.parse(text);
-  return result.candidates[0].content.parts[0].text;
+  const candidate = result.candidates && result.candidates[0];
+  if (!candidate || !candidate.content) {
+    throw new Error(`Gemini returned no usable candidate. Response: ${text}`);
+  }
+  return candidate.content.parts[0].text;
 }

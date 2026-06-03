@@ -113,7 +113,7 @@ function appendLog_(domainFolder, operation, source, pageSlugs, notes) {
     `        <td>${_esc_(notes)}</td>\n` +
     `      </tr>`;
 
-  logFile.setContent(content.replace('    </tbody>', `${row}\n    </tbody>`));
+  logFile.setContent(content.replace(/<\/tbody>/, `${row}\n    </tbody>`));
 }
 
 // ---------------------------------------------------------------------------
