@@ -1,0 +1,15 @@
+# Apps Script project config (contains script ID — ignore to avoid leaking)
+apps_script/.clasp.json
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor artifacts
+.vscode/*.json
+!.vscode/LLM_Wiki.code-workspace
+
+# Secrets / credentials (should never be committed)
+*.env
+*.key
