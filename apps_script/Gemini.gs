@@ -79,6 +79,29 @@ function callGeminiCached_(cacheName, variableSuffix) {
   return _fetchGenerate_(body);
 }
 
+// Extracts text from a PDF using Drive API OCR (no Gemini tokens consumed).
+// Temporarily converts the PDF to a Google Doc, reads the body text, then
+// deletes the temp doc. Returns extracted text, or a fallback note on failure.
+function extractPdfText_(pdfBlob, filename) {
+  let convertedId = null;
+  try {
+    const converted = Drive.Files.insert(
+      { title: filename || 'temp-pdf', mimeType: MimeType.GOOGLE_DOCS },
+      pdfBlob,
+      { convert: true }
+    );
+    convertedId = converted.id;
+    return DocumentApp.openById(convertedId).getBody().getText();
+  } catch (e) {
+    Logger.log(`PDF text extraction failed: ${e.message}`);
+    return '[PDF text extraction failed — visual content still attached inline.]';
+  } finally {
+    if (convertedId) {
+      try { Drive.Files.remove(convertedId); } catch (_) {}
+    }
+  }
+}
+
 // Delete a cached content object to avoid lingering costs after an ingest run.
 function deleteContentCache_(cacheName) {
   const apiKey = getApiKey_();

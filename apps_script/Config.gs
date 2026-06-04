@@ -21,8 +21,11 @@ const IMAGE_MIME_TYPES = new Set([
   'image/gif',
   'image/webp',
   'image/svg+xml',
-  'application/pdf',
 ]);
+
+// PDFs are handled separately: text is extracted via Gemini and the binary is
+// sent inline so Gemini can also see figures and layout.
+const PDF_MIME_TYPE = 'application/pdf';
 
 // ---------------------------------------------------------------------------
 // Script Property accessors — all secrets and IDs live in Script Properties,

@@ -78,7 +78,15 @@ Upload `SCHEMA.md` to Drive anywhere convenient and note its file ID.
 4. In `apps_script/`, run: `clasp clone <scriptId>`
 5. Push the code: `clasp push`
 
-### 3. Script Properties
+### 3. Enable the Advanced Drive Service
+
+PDF text extraction uses the Drive API (v2) via Apps Script's Advanced Drive Service.
+
+In the Apps Script editor: **Extensions → Apps Script → Services (+)** → find **Drive API** → click **Add**.
+
+This is required for PDF processing. Text files and images work without it.
+
+### 4. Script Properties
 
 In the Apps Script editor → **Project Settings → Script Properties**, add:
 
@@ -88,7 +96,7 @@ In the Apps Script editor → **Project Settings → Script Properties**, add:
 | `KNOWLEDGEBASE_FOLDER_ID` | Drive folder ID of `knowledgebase/` |
 | `SCHEMA_FILE_ID` | Drive file ID of `SCHEMA.md` |
 
-### 4. Install triggers
+### 5. Install triggers
 
 Run `setupTriggers()` once from the Apps Script editor. This installs:
 - An every-5-minute trigger for `checkAllDomains()` (ingest)
@@ -106,7 +114,7 @@ Drop any supported file into a domain's `raw/` folder in Google Drive:
 |---|---|
 | `.txt`, `.md`, any text | Read as text, passed to Gemini |
 | `.jpg`, `.png`, `.gif`, `.webp`, `.svg` | Sent to Gemini as inline image data; copied to `wiki/images/` |
-| `.pdf` | Sent to Gemini as inline data (multimodal); copied to `wiki/images/` |
+| `.pdf` | Text extracted via Drive API OCR (no Gemini tokens); PDF sent inline so Gemini also sees figures and layout |
 
 Within 5 minutes the file will be processed: wiki pages created/updated, index rebuilt, file archived.
 

@@ -34,12 +34,22 @@ function ingestDomain_(domain, schema) {
 function ingestFile_(rawFile, folders, schemaText) {
   const mimeType = rawFile.getMimeType();
   const isImage  = IMAGE_MIME_TYPES.has(mimeType);
+  const isPdf    = mimeType === PDF_MIME_TYPE;
 
   let rawContent = '';
   let imageBlob  = null;
   let imageRef   = ''; // relative path wiki pages use in <img src="…">
 
-  if (isImage) {
+  if (isPdf) {
+    // PDFs are sent to Gemini as inline binary (so it can see figures and layout)
+    // AND as extracted text (so the full textual content is in rawContent).
+    // They are not copied to images/ because PDFs cannot be embedded via <img>.
+    imageBlob  = rawFile.getBlob();
+    const extractedText = extractPdfText_(imageBlob, rawFile.getName());
+    rawContent =
+      `[Source: ${rawFile.getName()} (PDF — extracted text below; visual content attached inline)]\n\n` +
+      extractedText;
+  } else if (isImage) {
     // Copy the visual source file into wiki/images/ so generated pages can
     // reference it with <img src="images/filename">.
     copyFileToFolder_(rawFile, getImagesFolder_(folders.wiki), rawFile.getName());
