@@ -80,25 +80,50 @@ function callGeminiCached_(cacheName, variableSuffix) {
 }
 
 // Extracts text from a PDF using Drive API OCR (no Gemini tokens consumed).
-// Temporarily converts the PDF to a Google Doc, reads the body text, then
-// deletes the temp doc. Returns extracted text, or a fallback note on failure.
+// Pass 1: convert without a language hint to get enough text for detection.
+// Pass 2: if a non-English language is detected, redo OCR with the language
+//         hint for better accuracy (Hebrew script, diacritics, etc.).
+// The temp Google Doc is deleted after each pass.
 function extractPdfText_(pdfBlob, filename) {
-  let convertedId = null;
-  try {
-    const converted = Drive.Files.insert(
-      { title: filename || 'temp-pdf', mimeType: MimeType.GOOGLE_DOCS },
+  const title = filename || 'temp-pdf';
+
+  function _convert(ocrLanguage) {
+    const opts = { convert: true, ocr: true };
+    if (ocrLanguage) opts.ocrLanguage = ocrLanguage;
+    const f = Drive.Files.insert(
+      { title: title, mimeType: MimeType.GOOGLE_DOCS },
       pdfBlob,
-      { convert: true }
+      opts
     );
-    convertedId = converted.id;
-    return DocumentApp.openById(convertedId).getBody().getText();
+    try {
+      return { id: f.id, text: DocumentApp.openById(f.id).getBody().getText() };
+    } finally {
+      try { Drive.Files.remove(f.id); } catch (_) {}
+    }
+  }
+
+  try {
+    const first = _convert(null);
+    const lang  = _detectOcrLang_(first.text);
+    if (lang === 'en') return first.text;
+
+    // Non-English detected — redo with language hint for higher OCR accuracy.
+    Logger.log(`PDF OCR: detected "${lang}", rerunning with language hint.`);
+    return _convert(lang).text;
   } catch (e) {
     Logger.log(`PDF text extraction failed: ${e.message}`);
     return '[PDF text extraction failed — visual content still attached inline.]';
-  } finally {
-    if (convertedId) {
-      try { Drive.Files.remove(convertedId); } catch (_) {}
-    }
+  }
+}
+
+// Detects the dominant language of a text sample and returns a BCP-47 code
+// suitable for the Drive API ocrLanguage parameter. Defaults to 'en'.
+function _detectOcrLang_(text) {
+  if (!text || text.trim().length < 20) return 'en';
+  try {
+    return LanguageApp.detect(text.substring(0, 500)) || 'en';
+  } catch (e) {
+    return 'en';
   }
 }
 
