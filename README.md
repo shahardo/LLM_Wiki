@@ -115,6 +115,8 @@ Drop any supported file into a domain's `raw/` folder in Google Drive:
 | `.txt`, `.md`, any text | Read as text, passed to Gemini |
 | `.jpg`, `.png`, `.gif`, `.webp`, `.svg` | Sent to Gemini as inline image data; copied to `wiki/images/` |
 | `.pdf` | Text extracted via Drive API OCR (no Gemini tokens); PDF sent inline so Gemini also sees figures and layout |
+| `.doc`, `.docx` | Converted to Google Docs via Drive API, text extracted (no Gemini tokens) |
+| Google Docs | Text extracted directly via DocumentApp (no Gemini tokens) |
 
 Within 5 minutes the file will be processed: wiki pages created/updated, index rebuilt, file archived.
 

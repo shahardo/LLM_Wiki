@@ -35,12 +35,17 @@ function ingestFile_(rawFile, folders, schemaText) {
   const mimeType = rawFile.getMimeType();
   const isImage  = IMAGE_MIME_TYPES.has(mimeType);
   const isPdf    = mimeType === PDF_MIME_TYPE;
+  const isDoc    = WORD_MIME_TYPES.has(mimeType) || mimeType === GOOGLE_DOC_MIME_TYPE;
 
   let rawContent = '';
   let imageBlob  = null;
   let imageRef   = ''; // relative path wiki pages use in <img src="…">
 
-  if (isPdf) {
+  if (isDoc) {
+    // Word and Google Docs: extract text only. Embedded images are not extracted
+    // because neither .docx nor Google Docs can be sent as Gemini inline binary.
+    rawContent = extractDocText_(rawFile);
+  } else if (isPdf) {
     // PDFs are sent to Gemini as inline binary (so it can see figures and layout)
     // AND as extracted text (so the full textual content is in rawContent).
     // They are not copied to images/ because PDFs cannot be embedded via <img>.

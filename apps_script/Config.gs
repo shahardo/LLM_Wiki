@@ -23,9 +23,18 @@ const IMAGE_MIME_TYPES = new Set([
   'image/svg+xml',
 ]);
 
-// PDFs are handled separately: text is extracted via Gemini and the binary is
-// sent inline so Gemini can also see figures and layout.
+// PDFs are handled separately: text is extracted via Drive API OCR and the
+// binary is sent inline so Gemini can also see figures and layout.
 const PDF_MIME_TYPE = 'application/pdf';
+
+// Word documents — text extracted via Drive API conversion to Google Docs.
+const WORD_MIME_TYPES = new Set([
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+  'application/msword',                                                        // .doc
+]);
+
+// Google Docs native format — text extracted directly via DocumentApp.
+const GOOGLE_DOC_MIME_TYPE = 'application/vnd.google-apps.document';
 
 // ---------------------------------------------------------------------------
 // Script Property accessors — all secrets and IDs live in Script Properties,

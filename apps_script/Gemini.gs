@@ -102,6 +102,38 @@ function extractPdfText_(pdfBlob, filename) {
   }
 }
 
+// Extracts text from a Word (.doc/.docx) or Google Doc file.
+// Google Docs are read directly via DocumentApp; Word files are first converted
+// to Google Docs via Drive API, read, then the temp copy deleted.
+function extractDocText_(file) {
+  if (file.getMimeType() === GOOGLE_DOC_MIME_TYPE) {
+    try {
+      return DocumentApp.openById(file.getId()).getBody().getText();
+    } catch (e) {
+      Logger.log(`Google Doc text extraction failed: ${e.message}`);
+      return '[Google Doc text extraction failed.]';
+    }
+  }
+
+  let convertedId = null;
+  try {
+    const converted = Drive.Files.insert(
+      { title: file.getName(), mimeType: MimeType.GOOGLE_DOCS },
+      file.getBlob(),
+      { convert: true }
+    );
+    convertedId = converted.id;
+    return DocumentApp.openById(convertedId).getBody().getText();
+  } catch (e) {
+    Logger.log(`Word doc text extraction failed: ${e.message}`);
+    return '[Word document text extraction failed.]';
+  } finally {
+    if (convertedId) {
+      try { Drive.Files.remove(convertedId); } catch (_) {}
+    }
+  }
+}
+
 // Delete a cached content object to avoid lingering costs after an ingest run.
 function deleteContentCache_(cacheName) {
   const apiKey = getApiKey_();
