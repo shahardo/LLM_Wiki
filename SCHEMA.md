@@ -83,7 +83,12 @@ Allowed content elements: `<p>`, `<h2>`, `<h3>`, `<ul>`, `<ol>`, `<li>`, `<block
 
 ## Images
 
-When a source file is a visual document (image or PDF), it is automatically saved to `wiki/images/<filename>` and passed to you inline.
+Images can come from three source types:
+- **Image files** — the file itself is saved to `wiki/images/` and passed to you inline
+- **PDFs** — the full PDF is passed to you inline; any images embedded in the PDF are also extracted and saved to `wiki/images/`
+- **Word / Google Docs** — any images embedded in the document are extracted, saved to `wiki/images/`, and passed to you inline
+
+When images are available, the prompt lists them as ready-to-use `<img>` tags. Include only those that are genuinely relevant to the specific page being written.
 
 **Including images in pages:**
 
@@ -99,6 +104,7 @@ Rules:
 - Use `<figure>` + `<figcaption>` when a caption adds context; use bare `<img>` for decorative or inline images
 - An image may be referenced by multiple wiki pages when its content is relevant to each
 - `src` path is always relative: `images/<filename>` (no leading slash)
+- When multiple images are listed, use judgment — include only the ones relevant to the page being written
 
 ---
 

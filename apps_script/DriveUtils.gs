@@ -67,3 +67,41 @@ function moveFile_(file, destFolder) {
 function copyFileToFolder_(file, destFolder, newName) {
   return file.makeCopy(newName || file.getName(), destFolder);
 }
+
+// Walks a Google Doc body and saves every InlineImage to destFolder.
+// Returns [{filename: "images/<name>", blob}] for each image found.
+// baseName is used as the filename prefix (e.g. "my-report" → "my-report-img-1.png").
+function extractImagesFromDoc_(docId, destFolder, baseName) {
+  const results = [];
+
+  function walk(element) {
+    if (element.getType() === DocumentApp.ElementType.INLINE_IMAGE) {
+      const blob     = element.asInlineImage().getBlob();
+      const ext      = blob.getContentType() === 'image/jpeg' ? 'jpg' : 'png';
+      const name     = baseName + '-img-' + (results.length + 1) + '.' + ext;
+      blob.setName(name);
+      destFolder.createFile(blob);
+      results.push({ filename: 'images/' + name, blob: blob });
+    } else if (element.getNumChildren) {
+      for (let i = 0; i < element.getNumChildren(); i++) {
+        walk(element.getChild(i));
+      }
+    }
+  }
+
+  try {
+    walk(DocumentApp.openById(docId).getBody());
+  } catch (e) {
+    Logger.log('extractImagesFromDoc_ failed: ' + e.message);
+  }
+  return results;
+}
+
+// Strips the file extension and converts to a safe hyphenated lowercase slug.
+function _safeBaseName_(filename) {
+  return filename
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
