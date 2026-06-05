@@ -36,7 +36,7 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 |---|---|
 | `Config.gs` | New constants, new domains, new MIME types |
 | `DriveUtils.gs` | New Drive operations (folder creation, file copy, text/image extraction from Docs and PDFs) |
-| `Gemini.gs` | Changes to API call structure, caching strategy, model selection |
+| `LLM.gs` | Changes to API call structure, caching strategy, model selection |
 | `Wiki.gs` | Changes to HTML template, index/log format, metadata extraction |
 | `Ingest.gs` | Changes to ingest flow, prompt construction, image handling |
 | `Lint.gs` | Changes to lint passes or Lint Modify operations |

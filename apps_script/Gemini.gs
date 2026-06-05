@@ -1,6 +1,10 @@
 // ---------------------------------------------------------------------------
-// Gemini.gs — Gemini REST API calls, context caching, and multimodal support
+// Gemini.gs — LLM API calls, context caching, and multimodal support
+// Supports two providers: 'gemini' (default) and 'groq'.
+// Set MODEL_PROVIDER in Script Properties to switch; no code changes needed.
 // ---------------------------------------------------------------------------
+
+function _isGroq_() { return getModelProvider_() === 'groq'; }
 
 // Text-only generate call. Shorthand for callGeminiWithParts_ with a single text part.
 function callGemini_(systemPrompt, userPrompt) {
@@ -12,12 +16,13 @@ function callGemini_(systemPrompt, userPrompt) {
 //   [{ text: "describe this" }]
 //   [{ text: "describe this" }, { inlineData: { mimeType: "image/jpeg", data: "<base64>" } }]
 function callGeminiWithParts_(systemPrompt, userParts) {
+  if (_isGroq_()) return _fetchGroq_(systemPrompt, userParts);
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents         : [{ role: 'user', parts: userParts }],
     generationConfig : { temperature: 0.1, maxOutputTokens: 8192 },
   };
-  return _fetchGenerate_(body);
+  return _fetchGemini_(body);
 }
 
 // ---------------------------------------------------------------------------
@@ -30,8 +35,10 @@ function callGeminiWithParts_(systemPrompt, userParts) {
 // imageBlobs is an optional array of blobs; each is embedded as inlineData so
 // Gemini sees them in both Pass 1 and every Pass 2 call without re-sending bytes.
 // Returns the cache name ("cachedContents/…") or null on failure.
+// Always returns null for Groq (no caching API); caller falls back to direct calls.
 function createContentCache_(schemaText, indexHtml, rawContent, imageBlobs) {
-  const apiKey = getApiKey_();
+  if (_isGroq_()) return null;
+  const apiKey = getGeminiApiKey_();
   const url    = `${GEMINI_CACHE_URL}?key=${apiKey}`;
 
   const userParts = [{
@@ -76,12 +83,13 @@ function callGeminiCached_(cacheName, variableSuffix) {
     contents        : [{ role: 'user', parts: [{ text: variableSuffix }] }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
   };
-  return _fetchGenerate_(body);
+  return _fetchGemini_(body);
 }
 
 // Delete a cached content object to avoid lingering costs after an ingest run.
 function deleteContentCache_(cacheName) {
-  const apiKey = getApiKey_();
+  if (_isGroq_()) return;
+  const apiKey = getGeminiApiKey_();
   const url    = `https://generativelanguage.googleapis.com/v1beta/${cacheName}?key=${apiKey}`;
   UrlFetchApp.fetch(url, { method: 'DELETE', muteHttpExceptions: true });
 }
@@ -90,8 +98,61 @@ function deleteContentCache_(cacheName) {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-function _fetchGenerate_(body) {
-  const apiKey = getApiKey_();
+// Calls the Groq OpenAI-compatible endpoint.
+// Converts Gemini-style userParts (text / inlineData) to OpenAI message content.
+function _fetchGroq_(systemPrompt, userParts) {
+  const apiKey = getGroqApiKey_();
+
+  // Build user content: array form (supports vision) when images are present,
+  // plain string otherwise.
+  const hasImages = userParts.some(function(p) { return !!p.inlineData; });
+  let userContent;
+  if (hasImages) {
+    userContent = userParts.map(function(p) {
+      if (p.inlineData) {
+        return {
+          type     : 'image_url',
+          image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` },
+        };
+      }
+      return { type: 'text', text: p.text || '' };
+    });
+  } else {
+    userContent = userParts.map(function(p) { return p.text || ''; }).join('\n');
+  }
+
+  const body = {
+    model      : GROQ_MODEL,
+    messages   : [
+      { role: 'system', content: systemPrompt },
+      { role: 'user',   content: userContent  },
+    ],
+    temperature: 0.1,
+    max_tokens : 8192,
+  };
+
+  const response = UrlFetchApp.fetch(GROQ_GENERATE_URL, {
+    method            : 'POST',
+    contentType       : 'application/json',
+    headers           : { Authorization: `Bearer ${apiKey}` },
+    payload           : JSON.stringify(body),
+    muteHttpExceptions: true,
+  });
+
+  const code = response.getResponseCode();
+  const text = response.getContentText();
+  if (code !== 200) throw new Error(`Groq API error ${code}: ${text}`);
+
+  const result = JSON.parse(text);
+  const choice = result.choices && result.choices[0];
+  if (!choice || !choice.message) {
+    throw new Error(`Groq returned no usable choice. Response: ${text}`);
+  }
+  return choice.message.content;
+}
+
+function _fetchGemini_(body) {
+  const apiKey = getGeminiApiKey_();
   const url    = `${GEMINI_GENERATE_URL}?key=${apiKey}`;
 
   const response = UrlFetchApp.fetch(url, {

@@ -54,7 +54,7 @@ LLM_Wiki/
     ├── Config.gs
     ├── Triggers.gs
     ├── DriveUtils.gs
-    ├── Gemini.gs
+    ├── LLM.gs
     ├── Wiki.gs
     ├── Ingest.gs
     └── Lint.gs
