@@ -1,24 +1,26 @@
 # LLM Wiki for Google Workspace
 
-A self-compounding knowledge base based on [Karpathy's LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). Raw source documents are automatically compiled by Gemini into a persistent, cross-linked HTML wiki that grows richer with every ingestion.
+A self-compounding knowledge base based on [Karpathy's LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). Raw source documents are automatically compiled by an LLM into a persistent, cross-linked HTML wiki that grows richer with every ingestion.
 
 Unlike RAG (which re-derives answers at query time from raw text), this system has the model do the synthesis work **once** at ingest and stores the result as structured, browsable HTML pages that compound over time.
+
+Supports two LLM providers out of the box: **Gemini** (default, with prompt caching) and **Groq** (OpenAI-compatible endpoint). Switch between them with a single Script Property — no code changes needed.
 
 ---
 
 ## How It Works
 
 ```
-raw/          →  [Gemini]  →  wiki/*.html
-(source docs)               (compiled pages + index)
-                    ↓
-               archive/    log.html
-               (processed) (audit trail)
+raw/          →  [LLM]  →  wiki/*.html
+(source docs)              (compiled pages + index)
+                   ↓
+              archive/    log.html
+              (processed) (audit trail)
 ```
 
 **Ingest** (every 5 minutes via trigger):
-1. Gemini reads the new source document and identifies which wiki pages to create or update (Pass 1)
-2. For each page, Gemini merges the new information into the existing page HTML (Pass 2 — with prompt caching so the shared context is sent once)
+1. The LLM reads the new source document and identifies which wiki pages to create or update (Pass 1)
+2. For each page, the LLM merges the new information into the existing page HTML (Pass 2 — when using Gemini, the shared context is cached once so it is sent only once per ingest run)
 3. `wiki/index.html` is rebuilt; the source file is moved to `archive/`; a row is appended to `log.html`
 
 **Lint** (daily trigger):
@@ -32,7 +34,7 @@ raw/          →  [Gemini]  →  wiki/*.html
 
 ```
 LLM_Wiki/
-├── SCHEMA.md                        ← Gemini behavioral schema (uploaded to Drive)
+├── SCHEMA.md                        ← LLM behavioral schema (uploaded to Drive)
 ├── README.md
 ├── CLAUDE.md
 ├── .gitignore
@@ -43,8 +45,8 @@ LLM_Wiki/
 │   │   ├── wiki/
 │   │   │   ├── wiki.css             ← Shared stylesheet
 │   │   │   ├── index.html           ← Auto-generated page catalog
-│   │   │   ├── images/              ← Images/PDFs extracted from raw files
-│   │   │   └── *.html               ← Wiki pages (Gemini-generated)
+│   │   │   ├── images/              ← Images extracted from raw files
+│   │   │   └── *.html               ← Wiki pages (LLM-generated)
 │   │   ├── log.html                 ← Append-only operations log
 │   │   └── lint-contradictions.html ← Latest contradiction report
 │   ├── nuclear_energy/              (same structure)
@@ -57,7 +59,8 @@ LLM_Wiki/
     ├── LLM.gs
     ├── Wiki.gs
     ├── Ingest.gs
-    └── Lint.gs
+    ├── Lint.gs
+    └── Test.gs
 ```
 
 ---
@@ -90,11 +93,13 @@ This is required for PDF processing. Text files and images work without it.
 
 In the Apps Script editor → **Project Settings → Script Properties**, add:
 
-| Property | Value |
-|---|---|
-| `GEMINI_API_KEY` | Your [Google AI Studio](https://aistudio.google.com) API key |
-| `KNOWLEDGEBASE_FOLDER_ID` | Drive folder ID of `knowledgebase/` |
-| `SCHEMA_FILE_ID` | Drive file ID of `SCHEMA.md` |
+| Property | Required | Value |
+|---|---|---|
+| `GEMINI_API_KEY` | Yes (if using Gemini) | Your [Google AI Studio](https://aistudio.google.com) API key |
+| `KNOWLEDGEBASE_FOLDER_ID` | Yes | Drive folder ID of `knowledgebase/` |
+| `SCHEMA_FILE_ID` | Yes | Drive file ID of `SCHEMA.md` |
+| `GROQ_API_KEY` | Only if using Groq | Your [Groq](https://console.groq.com) API key |
+| `MODEL_PROVIDER` | No | `gemini` (default) or `groq` |
 
 ### 5. Install triggers
 
@@ -112,11 +117,11 @@ Drop any supported file into a domain's `raw/` folder in Google Drive:
 
 | File type | Handling |
 |---|---|
-| `.txt`, `.md`, any text | Read as text, passed to Gemini |
-| `.jpg`, `.png`, `.gif`, `.webp`, `.svg` | Sent to Gemini as inline image data; copied to `wiki/images/` |
-| `.pdf` | Text extracted via Drive API OCR (no Gemini tokens); PDF sent inline so Gemini also sees figures and layout |
-| `.doc`, `.docx` | Converted to Google Docs via Drive API, text extracted (no Gemini tokens) |
-| Google Docs | Text extracted directly via DocumentApp (no Gemini tokens) |
+| `.txt`, `.md`, any text | Read as text, passed to the LLM |
+| `.jpg`, `.png`, `.gif`, `.webp`, `.svg` | Sent to the LLM as inline image data; copied to `wiki/images/` |
+| `.pdf` | Text extracted via Drive API OCR; PDF sent inline so the LLM also sees figures and layout |
+| `.doc`, `.docx` | Converted to Google Docs via Drive API, text extracted |
+| Google Docs | Text extracted directly via DocumentApp |
 
 Within 5 minutes the file will be processed: wiki pages created/updated, index rebuilt, file archived.
 
@@ -134,11 +139,53 @@ In the Apps Script editor, run `lintAllDomains()`. Check `lint-contradictions.ht
 2. Copy `wiki.css` into the new `wiki/` subfolder
 3. Add the domain name to the `DOMAINS` array in `Config.gs` and redeploy (`clasp push`)
 
+### Switching LLM provider
+
+Set `MODEL_PROVIDER` in Script Properties to `groq` (or `gemini` to switch back). No redeploy needed. When using Groq, prompt caching is disabled and the pipeline falls back to a direct call per pass — all other functionality is identical.
+
+---
+
+## Testing
+
+### Unit tests
+
+Select `runAllTests` from the function dropdown in the Apps Script editor and click **Run**. Fast and free — no Drive or LLM calls. Tests cover all pure functions: HTML escaping, metadata extraction, prompt builders, stub page generation.
+
+### Integration tests
+
+Select `runIntegrationTests` and click **Run**. This:
+1. Creates a `_test_` domain folder structure under `knowledgebase/` in Drive
+2. Seeds `raw/` with a `.txt` file and a Google Doc
+3. Optionally copies a PDF if `TEST_PDF_FILE_ID` is set in Script Properties
+4. Runs the full ingest pipeline against the LLM (~30–60 seconds)
+5. Verifies wiki pages were created, source files archived, `index.html` and `log.html` updated
+6. Deletes the `_test_` folder (runs in `finally` — always cleaned up even on failure)
+
+### Parsing debug helpers
+
+To verify document parsing in isolation, paste a Drive file ID (the part after `/d/` in the Drive URL) and call from the editor:
+
+```
+debugParseDoc('<fileId>')   // Word / Google Docs → logs extracted text preview + image count
+debugParsePdf('<fileId>')   // PDF → logs OCR text preview + language detected + image count
+```
+
+### Single-file ingest debug
+
+Drop a file into any domain's `raw/` folder, then run:
+
+```
+debugIngestFile('<fileId>')
+```
+
+Runs the full pipeline on that one file, moves it to `archive/`, writes wiki pages, updates `index.html`.
+
 ---
 
 ## Key Design Decisions
 
 - **HTML not Markdown** — pages are minimal HTML5 with a single shared CSS file; browsable without any build step
-- **Prompt caching** — the shared context (schema + index + raw document) is cached once per ingest run; all per-page Pass 2 calls reference the cache, reducing cost proportionally to the number of pages touched
-- **No vector database** — the `index.html` of each domain fits in a single context window and serves as the navigation catalog; Gemini reads it to identify relevant pages before answering queries
+- **Provider abstraction** — `LLM.gs` routes all model calls through a single interface; switching between Gemini and Groq requires only a Script Property change
+- **Prompt caching** — when using Gemini, the shared context (schema + index + raw document) is cached once per ingest run; all per-page Pass 2 calls reference the cache, reducing cost proportionally to the number of pages touched; Groq falls back gracefully to direct calls
+- **No vector database** — the `index.html` of each domain fits in a single context window and serves as the navigation catalog; the LLM reads it to identify relevant pages before answering queries
 - **Append-only log** — `log.html` is never truncated; it provides a full audit trail of every ingest and lint run
