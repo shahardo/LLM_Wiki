@@ -135,7 +135,7 @@ function _extractSummary_(html) {
   const m = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
   if (!m) return '';
   const plain = m[1].replace(/<[^>]+>/g, '').trim();
-  return plain.length > 200 ? plain.slice(0, 197) + '…' : plain;
+  return plain.length > 200 ? plain.slice(0, 199) + '…' : plain;
 }
 
 // Minimal HTML entity escaping for values inserted into HTML attributes/cells.
