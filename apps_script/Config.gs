@@ -73,6 +73,27 @@ function getSchemaFileId_() {
   return id;
 }
 
+// Returns the target output language for wiki pages.
+// Set WIKI_LANGUAGE in Script Properties (e.g. "Hebrew", "French").
+// Defaults to "English" when not set.
+function getWikiLanguage_() {
+  return PropertiesService.getScriptProperties().getProperty('WIKI_LANGUAGE') || 'English';
+}
+
 function getSchemaText_() {
-  return DriveApp.getFileById(getSchemaFileId_()).getBlob().getDataAsString('UTF-8');
+  const schema = DriveApp.getFileById(getSchemaFileId_()).getBlob().getDataAsString('UTF-8');
+  const lang   = getWikiLanguage_();
+  if (lang.toLowerCase() === 'english') return schema;
+  return (
+    schema +
+    `\n\n---\n\n## Output Language\n\n` +
+    `All wiki page content MUST be written in **${lang}**. ` +
+    `This applies to all headings, body text, summaries, captions, and any other human-readable text — ` +
+    `regardless of the source document's language.\n` +
+    `- Slug names remain lowercase ASCII with hyphens only — do not translate slugs\n` +
+    `- HTML attribute names, tag names, and meta tag values remain in English\n` +
+    `- Set the \`<html lang="...">\` attribute to the appropriate BCP 47 tag for ${lang} ` +
+    `(e.g. "he" for Hebrew, "fr" for French)\n` +
+    `for right to left languages, ensure proper RTL formatting and directionality in the output\n`
+  );
 }

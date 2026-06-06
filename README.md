@@ -100,6 +100,7 @@ In the Apps Script editor → **Project Settings → Script Properties**, add:
 | `SCHEMA_FILE_ID` | Yes | Drive file ID of `SCHEMA.md` |
 | `GROQ_API_KEY` | Only if using Groq | Your [Groq](https://console.groq.com) API key |
 | `MODEL_PROVIDER` | No | `gemini` (default) or `groq` |
+| `WIKI_LANGUAGE` | No | Output language for wiki pages, e.g. `Hebrew`, `French` (default: `English`). Source documents may be in any language — the LLM will always write wiki content in the configured language. Slugs and HTML attributes remain ASCII English regardless of this setting. |
 
 ### 5. Install triggers
 

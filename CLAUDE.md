@@ -4,6 +4,16 @@ This file provides context for AI-assisted development on this codebase.
 
 ---
 
+## Documentation rules
+
+Whenever you modify the ingest/lint process, add or change a setting, or change how any Script Property is used, you **must** update both:
+- `README.md` — user-facing: setup table, usage sections, key design decisions
+- `CLAUDE.md` — developer-facing: file responsibilities, conventions, architecture notes
+
+Do this in the same response as the code change, not as a separate follow-up.
+
+---
+
 ## What this project is
 
 A Google Apps Script + Gemini pipeline that compiles raw source documents into a persistent, cross-linked HTML wiki stored in Google Drive. Based on [Karpathy's LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
