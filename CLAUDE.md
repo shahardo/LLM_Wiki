@@ -44,7 +44,7 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 
 | File | What to change it for |
 |---|---|
-| `Config.gs` | New constants, new domains, new MIME types |
+| `Config.gs` | New constants, new MIME types |
 | `DriveUtils.gs` | New Drive operations (folder creation, file copy, text/image extraction from Docs and PDFs) |
 | `LLM.gs` | Changes to API call structure, caching strategy, model selection |
 | `Wiki.gs` | Changes to HTML template, index/log format, metadata extraction |
@@ -112,7 +112,5 @@ To test a single domain manually, call `ingestDomain_('energy_policy', getSchema
 
 1. Create the folder structure in Google Drive: `knowledgebase/<name>/raw/`, `archive/`, `wiki/`
 2. Copy `wiki.css` into `wiki/`
-3. Add the domain name string to `DOMAINS` in `Config.gs`
-4. Run `npx clasp push`
 
-No other code changes are needed — all functions iterate over `DOMAINS`.
+No code changes or redeploy needed — `getDomains_()` in `Config.gs` discovers domains automatically by listing subfolders of `KNOWLEDGEBASE_FOLDER_ID`.

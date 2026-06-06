@@ -12,8 +12,8 @@
 
 // Public entry point called by the daily trigger.
 function lintAllDomains() {
-  const schema = getSchemaText_();
-  DOMAINS.forEach(function(domain) {
+  const schema  = getSchemaText_();
+  getDomains_().forEach(function(domain) {
     try {
       lintDomain_(domain, schema);
     } catch (e) {

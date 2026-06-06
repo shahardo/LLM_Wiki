@@ -13,7 +13,15 @@ const GROQ_GENERATE_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const INGEST_TRIGGER_MINUTES = 5;
 const LINT_TRIGGER_HOUR      = 2; // 2 AM in the script's time zone
 
-const DOMAINS = ['energy_policy', 'nuclear_energy', 'renewable_energy'];
+// Returns the list of domain names by reading subfolders of the knowledgebase root.
+// No hardcoded list — add a folder in Drive and it's automatically picked up.
+function getDomains_() {
+  const root = DriveApp.getFolderById(getKnowledgebaseFolderId_());
+  const iter = root.getFolders();
+  const domains = [];
+  while (iter.hasNext()) domains.push(iter.next().getName());
+  return domains;
+}
 
 // MIME types processed as visual/image content.
 // Files with these types are sent to Gemini as inline image data (multimodal)

@@ -138,7 +138,8 @@ In the Apps Script editor, run `lintAllDomains()`. Check `lint-contradictions.ht
 
 1. Create a new folder under `knowledgebase/` in Drive with `raw/`, `archive/`, `wiki/` subfolders
 2. Copy `wiki.css` into the new `wiki/` subfolder
-3. Add the domain name to the `DOMAINS` array in `Config.gs` and redeploy (`npx clasp push`)
+
+No code changes or redeploy needed — domains are discovered automatically by reading subfolders of the knowledgebase root.
 
 ### Switching LLM provider
 
