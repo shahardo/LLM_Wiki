@@ -6,6 +6,11 @@
 
 function _isGroq_() { return getModelProvider_() === 'groq'; }
 
+function _logSnippet_(label, text) {
+  const lines = text.split('\n').slice(0, 10).join('\n');
+  Logger.log(`${label}:\n${lines}`);
+}
+
 // Text-only generate call. Shorthand for callGeminiWithParts_ with a single text part.
 function callGemini_(systemPrompt, userPrompt) {
   return callGeminiWithParts_(systemPrompt, [{ text: userPrompt }]);
@@ -16,13 +21,21 @@ function callGemini_(systemPrompt, userPrompt) {
 //   [{ text: "describe this" }]
 //   [{ text: "describe this" }, { inlineData: { mimeType: "image/jpeg", data: "<base64>" } }]
 function callGeminiWithParts_(systemPrompt, userParts) {
-  if (_isGroq_()) return _fetchGroq_(systemPrompt, userParts);
+  const textParts = userParts.filter(function(p) { return p.text; });
+  if (textParts.length > 0) _logSnippet_('LLM send', textParts.map(function(p) { return p.text; }).join('\n'));
+  if (_isGroq_()) {
+    const result = _fetchGroq_(systemPrompt, userParts);
+    _logSnippet_('LLM recv', result);
+    return result;
+  }
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents         : [{ role: 'user', parts: userParts }],
     generationConfig : { temperature: 0.1, maxOutputTokens: 8192 },
   };
-  return _fetchGemini_(body);
+  const result = _fetchGemini_(body);
+  _logSnippet_('LLM recv', result);
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -78,12 +91,15 @@ function createContentCache_(schemaText, indexHtml, rawContent, imageBlobs) {
 
 // Generate using a previously created cache plus a per-call variable suffix (text only).
 function callGeminiCached_(cacheName, variableSuffix) {
+  _logSnippet_('LLM send (cached)', variableSuffix);
   const body = {
     cachedContent   : cacheName,
     contents        : [{ role: 'user', parts: [{ text: variableSuffix }] }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 8192 },
   };
-  return _fetchGemini_(body);
+  const result = _fetchGemini_(body);
+  _logSnippet_('LLM recv', result);
+  return result;
 }
 
 // Delete a cached content object to avoid lingering costs after an ingest run.

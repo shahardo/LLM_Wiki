@@ -65,21 +65,17 @@ function ingestFile_(rawFile, folders, schemaText) {
     imageBlobs = imageResults.map(function(r) { return r.blob; });
     Logger.log(`ingestFile_: Doc extracted — ${rawContent.length} chars, ${imageResults.length} image(s)`);
   } else if (isPdf) {
-    // PDFs are sent to Gemini as inline binary (so it can see figures and layout)
-    // AND as extracted text. Embedded images are also extracted from the OCR doc
-    // and saved to wiki/images/ so wiki pages can reference them.
-    const baseName  = _safeBaseName_(rawFile.getName());
-    Logger.log(`ingestFile_: extracting PDF text (baseName: ${baseName})`);
-    const pdfBlob   = rawFile.getBlob();
-    const { text: extractedText, imageResults } = extractPdfText_(
-      pdfBlob, rawFile.getName(), getImagesFolder_(folders.wiki), baseName
-    );
-    imageBlobs = [pdfBlob];
-    imageRefs  = imageResults.map(function(r) { return r.filename; });
-    rawContent =
-      `[Source: ${rawFile.getName()} (PDF — extracted text below; visual content attached inline)]\n\n` +
-      extractedText;
-    Logger.log(`ingestFile_: PDF extracted — ${extractedText.length} chars, ${imageResults.length} image(s)`);
+    const pdfBlob = rawFile.getBlob();
+    Logger.log('ingestFile_: extracting PDF text');
+    const extractedText = extractPdfText_(pdfBlob, rawFile.getName());
+    rawContent = `[Source: ${rawFile.getName()} (PDF)]\n\n` + extractedText;
+    Logger.log(`ingestFile_: PDF text — ${extractedText.length} chars`);
+    // Gemini can also read the PDF visually as inline binary; Groq cannot.
+    if (!_isGroq_()) {
+      imageBlobs = [pdfBlob];
+      Logger.log('ingestFile_: PDF blob attached for Gemini visual reading');
+    }
+    imageRefs = [];
   } else if (isImage) {
     // Copy the visual source file into wiki/images/ so generated pages can
     // reference it with <img src="images/filename">.

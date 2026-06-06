@@ -110,59 +110,52 @@ function _safeBaseName_(filename) {
 // Document text and image extraction
 // ---------------------------------------------------------------------------
 
-// Extracts text (and optionally embedded images) from a PDF via Drive API OCR.
-// Pass 1: convert without a language hint; images are always extracted here.
-// Pass 2: if non-English is detected, redo OCR with a language hint for better
-//         accuracy — images from pass 1 are reused (OCR language doesn't affect them).
-// imagesFolder and baseName are optional; omit to skip image extraction.
-// Returns {text, imageResults} where imageResults = [{filename, blob}].
-function extractPdfText_(pdfBlob, filename, imagesFolder, baseName) {
+// Extracts text from a PDF blob via Drive API conversion.
+// Strategy: try without OCR first (uses the PDF's embedded text layer, no quota).
+// If the result is too sparse (scanned PDF), fall back to OCR with retries.
+// Returns extracted text string (empty string on total failure).
+function extractPdfText_(pdfBlob, filename) {
   const title = filename || 'temp-pdf';
 
-  function _convert(ocrLanguage, extractImages) {
-    const opts = { convert: true, ocr: true };
-    if (ocrLanguage) opts.ocrLanguage = ocrLanguage;
-    const f = Drive.Files.insert(
-      { title: title, mimeType: MimeType.GOOGLE_DOCS },
-      pdfBlob,
-      opts
-    );
+  function _convert(useOcr) {
+    const opts = { convert: true };
+    if (useOcr) opts.ocr = true;
+    const f = Drive.Files.insert({ title: title }, pdfBlob, opts);
     try {
-      const text         = DocumentApp.openById(f.id).getBody().getText();
-      const imageResults = (extractImages && imagesFolder)
-        ? extractImagesFromDoc_(f.id, imagesFolder, baseName)
-        : [];
-      return { text, imageResults };
+      return DocumentApp.openById(f.id).getBody().getText();
     } finally {
       try { Drive.Files.remove(f.id); } catch (_) {}
     }
   }
 
   try {
-    const first = _convert(null, true);
-    const lang  = _detectOcrLang_(first.text);
-    if (lang === 'en') return first;
-
-    // Non-English detected — redo with language hint for higher OCR accuracy.
-    // Reuse images already extracted from the first pass.
-    Logger.log(`PDF OCR: detected "${lang}", rerunning with language hint.`);
-    const second = _convert(lang, false);
-    return { text: second.text, imageResults: first.imageResults };
+    Logger.log('extractPdfText_: trying Drive convert (no OCR)');
+    const text = _convert(false);
+    if (text && text.trim().length >= 100) {
+      Logger.log(`extractPdfText_: got ${text.length} chars from text layer`);
+      return text;
+    }
+    // Text layer is empty or sparse — likely a scanned PDF. Try OCR.
+    Logger.log('extractPdfText_: text layer sparse, falling back to OCR');
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const ocrText = _convert(true);
+        Logger.log(`extractPdfText_: OCR got ${ocrText.length} chars`);
+        return ocrText;
+      } catch (e) {
+        if (attempt < 3 && /rate limit/i.test(e.message)) {
+          const wait = Math.pow(2, attempt + 1) * 1000;
+          Logger.log(`extractPdfText_: OCR rate limit — waiting ${wait / 1000}s before retry ${attempt + 2}`);
+          Utilities.sleep(wait);
+        } else {
+          throw e;
+        }
+      }
+    }
   } catch (e) {
-    Logger.log(`PDF text extraction failed: ${e.message}`);
-    return { text: '[PDF text extraction failed — visual content still attached inline.]', imageResults: [] };
+    Logger.log(`extractPdfText_: failed — ${e.message}`);
   }
-}
-
-// Detects the dominant language of a text sample and returns a BCP-47 code
-// suitable for the Drive API ocrLanguage parameter. Defaults to 'en'.
-function _detectOcrLang_(text) {
-  if (!text || text.trim().length < 20) return 'en';
-  try {
-    return LanguageApp.detect(text.substring(0, 500)) || 'en';
-  } catch (e) {
-    return 'en';
-  }
+  return '';
 }
 
 // Extracts text (and optionally embedded images) from a Word (.doc/.docx) or

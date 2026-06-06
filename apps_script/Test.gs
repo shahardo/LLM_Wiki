@@ -21,7 +21,6 @@ const _TEST_DOMAIN_ = '_test_';
 function runAllTests() {
   const tests = [
     _testSafeBaseName_,
-    _testDetectOcrLang_,
     _testEsc_,
     _testExtractMeta_,
     _testExtractTitle_,
@@ -76,11 +75,6 @@ function _testSafeBaseName_() {
   assertEqual_(_safeBaseName_('noext'),             'noext',           'no extension');
 }
 
-function _testDetectOcrLang_() {
-  assertEqual_(_detectOcrLang_(''),           'en', 'empty string → en');
-  assertEqual_(_detectOcrLang_(null),         'en', 'null → en');
-  assertEqual_(_detectOcrLang_('short'),      'en', 'too short → en');
-}
 
 function _testEsc_() {
   assertEqual_(_esc_('hello'),          'hello',              'safe string unchanged');
@@ -266,17 +260,6 @@ function debugParseDoc(fileId) {
   Logger.log(text.substring(0, 800));
 }
 
-// Test PDF OCR text extraction (including language detection).
-function debugParsePdf(fileId) {
-  const file                    = DriveApp.getFileById(fileId);
-  const { text, imageResults }  = extractPdfText_(file.getBlob(), file.getName(), null, null);
-
-  Logger.log('=== debugParsePdf: ' + file.getName() + ' ===');
-  Logger.log('Images    : ' + imageResults.length);
-  Logger.log('Text length: ' + text.length + ' chars');
-  Logger.log('--- Text preview (first 800 chars) ---');
-  Logger.log(text.substring(0, 800));
-}
 
 // Run the full ingest pipeline on a single file already in a raw/ folder.
 // The file will be moved to archive/ on success; wiki pages will appear in wiki/.
