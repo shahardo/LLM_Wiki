@@ -75,11 +75,11 @@ Upload `SCHEMA.md` to Drive anywhere convenient and note its file ID.
 
 ### 2. Apps Script project
 
-1. Install [clasp](https://github.com/google/clasp): `npm install -g @google/clasp`
-2. Log in: `clasp login`
+1. Install [clasp](https://github.com/google/clasp): `npm install --save-dev @google/clasp`
+2. Log in: `npx clasp login`
 3. Create a new standalone Apps Script project in Drive, note the script ID
-4. In `apps_script/`, run: `clasp clone <scriptId>`
-5. Push the code: `clasp push`
+4. In `apps_script/`, run: `npx clasp clone <scriptId>`
+5. Push the code: `npx clasp push`
 
 ### 3. Enable the Advanced Drive Service
 
@@ -138,7 +138,7 @@ In the Apps Script editor, run `lintAllDomains()`. Check `lint-contradictions.ht
 
 1. Create a new folder under `knowledgebase/` in Drive with `raw/`, `archive/`, `wiki/` subfolders
 2. Copy `wiki.css` into the new `wiki/` subfolder
-3. Add the domain name to the `DOMAINS` array in `Config.gs` and redeploy (`clasp push`)
+3. Add the domain name to the `DOMAINS` array in `Config.gs` and redeploy (`npx clasp push`)
 
 ### Switching LLM provider
 

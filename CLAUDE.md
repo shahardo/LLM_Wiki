@@ -99,7 +99,7 @@ Reorganize suggestions are **logged only** (Logger.log) — they require human j
 
 ```bash
 cd apps_script
-clasp push
+npx clasp push
 ```
 
 After pushing, trigger installation is preserved — no need to re-run `setupTriggers()` unless triggers were deleted.
@@ -113,6 +113,6 @@ To test a single domain manually, call `ingestDomain_('energy_policy', getSchema
 1. Create the folder structure in Google Drive: `knowledgebase/<name>/raw/`, `archive/`, `wiki/`
 2. Copy `wiki.css` into `wiki/`
 3. Add the domain name string to `DOMAINS` in `Config.gs`
-4. Run `clasp push`
+4. Run `npx clasp push`
 
 No other code changes are needed — all functions iterate over `DOMAINS`.

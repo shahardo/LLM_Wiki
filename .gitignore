@@ -1,6 +1,9 @@
 # Apps Script project config (contains script ID — ignore to avoid leaking)
 apps_script/.clasp.json
 
+# Node
+node_modules/
+
 # OS artifacts
 .DS_Store
 Thumbs.db

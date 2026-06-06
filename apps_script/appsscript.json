@@ -1,6 +1,7 @@
 {
-  "timeZone": "America/New_York",
-  "dependencies": {},
+  "timeZone": "Asia/Jerusalem",
+  "dependencies": {
+  },
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
   "oauthScopes": [
