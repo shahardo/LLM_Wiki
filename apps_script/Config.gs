@@ -7,7 +7,7 @@ const GEMINI_GENERATE_URL = `https://generativelanguage.googleapis.com/v1beta/mo
 const GEMINI_CACHE_URL    = 'https://generativelanguage.googleapis.com/v1beta/cachedContents';
 const CACHE_TTL           = '3600s';
 
-const GROQ_MODEL        = 'qwen/qwen3-32b'; //'openai/gpt-oss-120b';
+const GROQ_MODEL        = 'meta-llama/llama-4-scout-17b-16e-instruct'; //'openai/gpt-oss-120b';
 const GROQ_GENERATE_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const INGEST_TRIGGER_MINUTES = 5;

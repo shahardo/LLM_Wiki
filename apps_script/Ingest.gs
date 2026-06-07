@@ -167,6 +167,7 @@ function ingestFile_(rawFile, folders, schemaText) {
       }
 
       const cleanHtml = _stripModelHtml_(updatedHtml);
+      _assertValidHtml_(cleanHtml, page.slug);
       writePage_(folders.wiki, page.slug, cleanHtml);
       touchedSlugs.push(page.slug + '.html');
       Logger.log(`ingestFile_: Pass 2 — wrote "${page.slug}.html" (${cleanHtml.length} chars)`);
@@ -242,6 +243,29 @@ function _cleanupDomain_(domain) {
 }
 
 // ---------------------------------------------------------------------------
+// Output validation
+// ---------------------------------------------------------------------------
+
+// Throws if the model's HTML output does not look like a complete HTML document.
+// Guards against garbage responses (truncated output, error messages, leftover fences).
+function _assertValidHtml_(html, slug) {
+  const head = html.slice(0, 200).trim().toLowerCase();
+  const tail = html.slice(-200).trim().toLowerCase();
+  if (!head.startsWith('<!doctype') && !head.startsWith('<html')) {
+    throw new Error(
+      `Pass 2 output for "${slug}" is not valid HTML — ` +
+      `unexpected start: ${JSON.stringify(html.slice(0, 120))}`
+    );
+  }
+  if (!tail.endsWith('</html>')) {
+    throw new Error(
+      `Pass 2 output for "${slug}" is not valid HTML — ` +
+      `unexpected end: ${JSON.stringify(html.slice(-120))}`
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Prompt builders
 // ---------------------------------------------------------------------------
 
@@ -283,7 +307,7 @@ function _buildPass2Prompt_(page, existingHtml, imageRefs) {
   }
   prompt +=
     `\nExisting page content:\n${existingHtml || '(new page — no existing content)'}\n\n` +
-    'Return the complete HTML for this page only. No commentary, no markdown.';
+    'Return the complete HTML for this page only. Be thorough and detailed — cover all relevant facts, context, and explanation from the source material. No commentary, no markdown fences.';
   return prompt;
 }
 
