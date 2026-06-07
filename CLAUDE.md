@@ -59,6 +59,8 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 ### HTML output
 - Wiki pages are **minimal HTML5** — no inline styles, no `<script>` tags, no frameworks
 - All formatting comes from `wiki/wiki.css` (one file per domain, identical content)
+- `wiki.css` is **written programmatically** by `ensureWikiCss_()` in `Wiki.gs` at the start of every ingest run — the canonical source is the `CSS_BASE_` constant in `Wiki.gs`, not the local files in `knowledgebase/*/wiki/`
+- When `WIKI_LANGUAGE` is set to an RTL language (Arabic, Hebrew, Persian/Farsi, Urdu, Yiddish, Pashto, Sindhi, Kurdish, Uyghur), `CSS_RTL_SUPPLEMENT_` is appended automatically; no manual CSS edits are needed
 - Allowed content elements: `<p>`, `<h2>`, `<h3>`, `<ul>`, `<ol>`, `<li>`, `<blockquote>`, `<a>`, `<strong>`, `<em>`, `<aside>`, `<img>`, `<figure>`, `<figcaption>`
 - Intra-wiki links: `<a href="slug.html">Label</a>` — relative paths, `.html` extension
 
@@ -111,6 +113,5 @@ To test a single domain manually, call `ingestDomain_('energy_policy', getSchema
 ## Adding a new knowledge domain
 
 1. Create the folder structure in Google Drive: `knowledgebase/<name>/raw/`, `archive/`, `wiki/`
-2. Copy `wiki.css` into `wiki/`
 
-No code changes or redeploy needed — `getDomains_()` in `Config.gs` discovers domains automatically by listing subfolders of `KNOWLEDGEBASE_FOLDER_ID`.
+No code changes or redeploy needed — `getDomains_()` in `Config.gs` discovers domains automatically by listing subfolders of `KNOWLEDGEBASE_FOLDER_ID`. `wiki.css` is created/updated automatically by `ensureWikiCss_()` on the first ingest run for the new domain.

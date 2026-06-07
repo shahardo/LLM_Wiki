@@ -88,6 +88,15 @@ function getWikiLanguage_() {
   return PropertiesService.getScriptProperties().getProperty('WIKI_LANGUAGE') || 'English';
 }
 
+const RTL_LANGUAGES_ = new Set([
+  'arabic', 'hebrew', 'persian', 'farsi', 'urdu',
+  'yiddish', 'pashto', 'sindhi', 'kurdish', 'uyghur',
+]);
+
+function isRtlLanguage_() {
+  return RTL_LANGUAGES_.has(getWikiLanguage_().toLowerCase());
+}
+
 function getSchemaText_() {
   const schema = DriveApp.getFileById(getSchemaFileId_()).getBlob().getDataAsString('UTF-8');
   const lang   = getWikiLanguage_();

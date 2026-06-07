@@ -2,6 +2,135 @@
 // Wiki.gs — read/write wiki pages, update index, append to log
 // ---------------------------------------------------------------------------
 
+const CSS_BASE_ = `/* wiki.css — single stylesheet for all wiki pages and lint reports */
+:root {
+  --text:           #1a1a1a;
+  --link:           #0366d6;
+  --border:         #d0d7de;
+  --bg-header:      #f6f8fa;
+  --warning-bg:     #fff8c5;
+  --warning-border: #d29922;
+  --orphan-bg:      #f0f0f0;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--bg-header);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+
+h1 { font-size: 1.75rem; margin-bottom: 16px; }
+h2 { font-size: 1.3rem;  margin: 24px 0 8px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+h3 { font-size: 1.1rem;  margin: 16px 0 6px; }
+
+p            { margin-bottom: 12px; }
+ul, ol       { padding-left: 24px; margin-bottom: 12px; }
+li           { margin-bottom: 4px; }
+blockquote   { border-left: 4px solid var(--border); padding-left: 16px; color: #57606a; margin: 12px 0; }
+
+a            { color: var(--link); text-decoration: none; }
+a:hover      { text-decoration: underline; }
+
+/* ---- Tables ---- */
+table        { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 14px; }
+th, td       { padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+th           { background: var(--bg-header); font-weight: 600; }
+tr:nth-child(even) td { background: #f9f9f9; }
+
+/* ---- Metadata line ---- */
+.meta { color: #57606a; font-size: 13px; }
+
+/* ---- Images ---- */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+figure        { margin: 16px 0; }
+figcaption    { font-size: 13px; color: #57606a; margin-top: 6px; text-align: center; }
+
+/* ---- Notices (warnings, orphans) ---- */
+aside.warning {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+
+aside.warning::before {
+  content: "⚠ Contradiction flagged by lint: ";
+  font-weight: 600;
+}
+
+aside.orphan {
+  background: var(--orphan-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+  color: #57606a;
+}
+
+/* ---- Severity colors (lint-contradictions.html) ---- */
+tr.severity-high   td { background: #ffd7d7; }
+tr.severity-medium td { background: #fff3cd; }
+tr.severity-low    td { background: #e8f5e9; }
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+.badge-high   { background: #cf222e; }
+.badge-medium { background: #d29922; }
+.badge-low    { background: #1a7f37; }
+`;
+
+const CSS_RTL_SUPPLEMENT_ = `
+/* ---- RTL language overrides ---- */
+html       { direction: rtl; }
+body       { text-align: right; }
+ul, ol     { padding-left: 0; padding-right: 24px; }
+blockquote { border-left: none; border-right: 4px solid var(--border); padding-left: 0; padding-right: 16px; }
+th, td     { text-align: right; }
+`;
+
+function getWikiCss_() {
+  return isRtlLanguage_() ? CSS_BASE_ + CSS_RTL_SUPPLEMENT_ : CSS_BASE_;
+}
+
+function ensureWikiCss_(wikiFolder) {
+  writeFile_(wikiFolder, 'wiki.css', getWikiCss_(), 'text/css');
+}
+
 const INDEX_TEMPLATE = `<!DOCTYPE html>
 <html lang="en">
 <head>

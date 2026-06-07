@@ -100,7 +100,7 @@ In the Apps Script editor → **Project Settings → Script Properties**, add:
 | `SCHEMA_FILE_ID` | Yes | Drive file ID of `SCHEMA.md` |
 | `GROQ_API_KEY` | Only if using Groq | Your [Groq](https://console.groq.com) API key |
 | `MODEL_PROVIDER` | No | `gemini` (default) or `groq` |
-| `WIKI_LANGUAGE` | No | Output language for wiki pages, e.g. `Hebrew`, `French` (default: `English`). Source documents may be in any language — the LLM will always write wiki content in the configured language. Slugs and HTML attributes remain ASCII English regardless of this setting. |
+| `WIKI_LANGUAGE` | No | Output language for wiki pages, e.g. `Hebrew`, `French` (default: `English`). Source documents may be in any language — the LLM will always write wiki content in the configured language. Slugs and HTML attributes remain ASCII English regardless of this setting. For RTL languages (Arabic, Hebrew, Persian, Urdu, and others), `wiki.css` is automatically updated with RTL layout overrides on the next ingest run. |
 
 ### 5. Install triggers
 
@@ -137,9 +137,8 @@ In the Apps Script editor, run `lintAllDomains()`. Check `lint-contradictions.ht
 ### Adding a new knowledge domain
 
 1. Create a new folder under `knowledgebase/` in Drive with `raw/`, `archive/`, `wiki/` subfolders
-2. Copy `wiki.css` into the new `wiki/` subfolder
 
-No code changes or redeploy needed — domains are discovered automatically by reading subfolders of the knowledgebase root.
+No code changes or redeploy needed — domains are discovered automatically by reading subfolders of the knowledgebase root. `wiki.css` is written automatically on the first ingest run.
 
 ### Switching LLM provider
 
