@@ -134,6 +134,15 @@ Open any domain's `wiki/index.html` in a browser. Pages are plain HTML with no s
 
 In the Apps Script editor, run `lintAllDomains()`. Check `lint-contradictions.html` in each domain folder for the report.
 
+### Resetting the wiki
+
+Run `cleanupWiki()` from the Apps Script editor to wipe all generated content and queue everything for re-ingestion. For every domain it will:
+
+1. Trash all `.html` and `.css` files in `wiki/` (images are preserved)
+2. Move all files from `archive/` back to `raw/`
+
+The next trigger run will rebuild the wiki from scratch.
+
 ### Adding a new knowledge domain
 
 1. Create a new folder under `knowledgebase/` in Drive with `raw/`, `archive/`, `wiki/` subfolders

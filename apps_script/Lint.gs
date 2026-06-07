@@ -95,7 +95,7 @@ function _runContradictionScan_(schemaText, allPagesHtml) {
     'Return JSON only — no markdown fences, no commentary.\n\n' +
     allPagesHtml;
   try {
-    return JSON.parse(callGemini_(schemaText, prompt)).contradictions || [];
+    return JSON.parse(_stripModelJson_(callGemini_(schemaText, prompt))).contradictions || [];
   } catch (e) {
     Logger.log(`Contradiction scan failed: ${e.message}`);
     return [];
@@ -191,7 +191,7 @@ function _runStructureReview_(schemaText, indexHtml, allSlugs) {
     'Review the wiki structure. Return JSON only — no markdown fences, no commentary.\n\n' +
     `Current index:\n${indexHtml}\n\n---\nAll page slugs:\n${allSlugs.join('\n')}`;
   try {
-    return JSON.parse(callGemini_(schemaText, prompt));
+    return JSON.parse(_stripModelJson_(callGemini_(schemaText, prompt)));
   } catch (e) {
     Logger.log(`Structure review failed: ${e.message}`);
     return {};
@@ -338,7 +338,7 @@ function _executeSplit_(suggestion, wikiFolder, schemaText, indexHtml) {
 
   let splitPlan;
   try {
-    splitPlan = JSON.parse(callGemini_(schemaText, planPrompt));
+    splitPlan = JSON.parse(_stripModelJson_(callGemini_(schemaText, planPrompt)));
   } catch (e) {
     Logger.log(`Split plan failed (${slug}): ${e.message}`);
     return;

@@ -6,6 +6,21 @@
 
 function _isGroq_() { return getModelProvider_() === 'groq'; }
 
+// Strips markdown code fences that models sometimes emit despite being told not to.
+function _stripModelJson_(text) {
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  return m ? m[1].trim() : text.trim();
+}
+
+// Strips <think>...</think> reasoning blocks and ```html fences from HTML responses.
+// Reasoning models (e.g. Qwen) emit a think block before the actual content.
+function _stripModelHtml_(text) {
+  let s = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+  const m = s.match(/```(?:html)?\s*([\s\S]*?)```/);
+  if (m) s = m[1];
+  return s.trim();
+}
+
 function _logSnippet_(label, text) {
   const lines = text.split('\n').slice(0, 10).join('\n');
   Logger.log(`${label}:\n${lines}`);

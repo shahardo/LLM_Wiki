@@ -112,7 +112,7 @@ function ingestFile_(rawFile, folders, schemaText) {
 
   let pass1Raw;
   if (cacheName) {
-    pass1Raw = callGeminiCached_(cacheName, _PASS1_TASK_);
+    pass1Raw = callGeminiCached_(cacheName, _getPass1Task_());
   } else if (imageBlobs.length > 0) {
     const blobParts = imageBlobs.map(function(b) {
       return { inlineData: { mimeType: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) } };
@@ -125,7 +125,7 @@ function ingestFile_(rawFile, folders, schemaText) {
 
   let pagePlan;
   try {
-    pagePlan = JSON.parse(pass1Raw);
+    pagePlan = JSON.parse(_stripModelJson_(pass1Raw));
   } catch (e) {
     Logger.log(`Pass 1 JSON parse failed: ${pass1Raw}`);
     throw new Error('Failed to parse page plan from Gemini.');
@@ -166,9 +166,10 @@ function ingestFile_(rawFile, folders, schemaText) {
         updatedHtml = callGemini_(schemaText, _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, []));
       }
 
-      writePage_(folders.wiki, page.slug, updatedHtml);
+      const cleanHtml = _stripModelHtml_(updatedHtml);
+      writePage_(folders.wiki, page.slug, cleanHtml);
       touchedSlugs.push(page.slug + '.html');
-      Logger.log(`ingestFile_: Pass 2 — wrote "${page.slug}.html" (${updatedHtml.length} chars)`);
+      Logger.log(`ingestFile_: Pass 2 — wrote "${page.slug}.html" (${cleanHtml.length} chars)`);
     } catch (e) {
       Logger.log(`Pass 2 failed for slug "${page.slug}": ${e.message}\n${e.stack}`);
     }
@@ -191,25 +192,89 @@ function ingestFile_(rawFile, folders, schemaText) {
 }
 
 // ---------------------------------------------------------------------------
+// Wiki reset / cleanup
+// ---------------------------------------------------------------------------
+
+// Resets all domains to a clean state:
+//   - Trashes all .html and .css files in each domain's wiki/ folder
+//   - Moves all files from archive/ back to raw/ for re-ingestion
+// Run manually from the Apps Script editor when you want a full wiki rebuild.
+function cleanupWiki() {
+  const domains = getDomains_();
+  Logger.log(`cleanupWiki: start — domains: [${domains.join(', ')}]`);
+  domains.forEach(function(domain) {
+    try {
+      _cleanupDomain_(domain);
+    } catch (e) {
+      Logger.log(`[${domain}] cleanupWiki failed: ${e.message}`);
+    }
+  });
+  Logger.log('cleanupWiki: done');
+}
+
+function _cleanupDomain_(domain) {
+  const folders = getDomainFolders_(domain);
+  const trashed = [];
+  const restored = [];
+
+  listFiles_(folders.wiki).forEach(function(file) {
+    const name = file.getName();
+    if (name.endsWith('.html') || name.endsWith('.css')) {
+      file.setTrashed(true);
+      trashed.push(name);
+      Logger.log(`[${domain}] trashed wiki/${name}`);
+    }
+  });
+
+  listFiles_(folders.archive).forEach(function(file) {
+    moveFile_(file, folders.raw);
+    restored.push(file.getName());
+    Logger.log(`[${domain}] restored archive/${file.getName()} → raw/`);
+  });
+
+  appendLog_(
+    folders.domain,
+    'CLEANUP',
+    'cleanupWiki',
+    trashed,
+    `Restored ${restored.length} file(s) to raw/: ${restored.join(', ') || 'none'}`
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Prompt builders
 // ---------------------------------------------------------------------------
 
-// Used as the variable suffix for a cached Pass 1 call (shared context already in cache).
-const _PASS1_TASK_ =
-  'Based on the wiki index and source document provided, identify which wiki pages ' +
-  'to create or update. Return JSON only — no markdown fences, no commentary.';
+// Returns the Pass 1 task instruction, including a language note when not English.
+// Used both as the variable suffix for a cached call and embedded in the self-contained prompt.
+function _getPass1Task_() {
+  const lang = getWikiLanguage_();
+  let task =
+    'Based on the wiki index and source document provided, identify which wiki pages ' +
+    'to create or update. Return JSON only — no markdown fences, no commentary.';
+  if (lang.toLowerCase() !== 'english') {
+    task +=
+      `\nPage titles in the JSON must be written in **${lang}**. ` +
+      'Slugs remain lowercase ASCII with hyphens only — do not translate slugs.';
+  }
+  return task;
+}
 
 function _buildPass1Prompt_(indexHtml, rawContent) {
   // Self-contained version used when caching is unavailable.
-  return `Current wiki index:\n${indexHtml}\n\n---\nNew source document:\n${rawContent}\n\n---\n${_PASS1_TASK_}`;
+  return `Current wiki index:\n${indexHtml}\n\n---\nNew source document:\n${rawContent}\n\n---\n${_getPass1Task_()}`;
 }
 
 function _buildPass2Prompt_(page, existingHtml, imageRefs) {
   // Variable suffix for a cached call.
+  const lang   = getWikiLanguage_();
   const action = page.action === 'create' ? 'Create' : 'Update';
   let prompt =
     `Task: ${action} the wiki page for "${page.title}" (slug: ${page.slug}).\n` +
     `Reason: ${page.reason}\n`;
+  if (lang.toLowerCase() !== 'english') {
+    prompt += `The page <title> tag and <h1> heading must be written in **${lang}**.\n`;
+  }
   if (imageRefs && imageRefs.length > 0) {
     prompt +=
       `The following images from this source are saved in the wiki:\n` +
