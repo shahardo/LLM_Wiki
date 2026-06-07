@@ -101,6 +101,9 @@ In the Apps Script editor → **Project Settings → Script Properties**, add:
 | `GROQ_API_KEY` | Only if using Groq | Your [Groq](https://console.groq.com) API key |
 | `MODEL_PROVIDER` | No | `gemini` (default) or `groq` |
 | `WIKI_LANGUAGE` | No | Output language for wiki pages, e.g. `Hebrew`, `French` (default: `English`). Source documents may be in any language — the LLM will always write wiki content in the configured language. Slugs and HTML attributes remain ASCII English regardless of this setting. For RTL languages (Arabic, Hebrew, Persian, Urdu, and others), `wiki.css` is automatically updated with RTL layout overrides on the next ingest run. |
+| `GITHUB_TOKEN` | No | GitHub personal access token (classic or fine-grained) with `contents: write` on the target repo. When set, newly created/updated wiki pages are pushed to GitHub after each ingest run. |
+| `GITHUB_REPO` | No (required when `GITHUB_TOKEN` is set) | Target repository in `owner/repo` format (e.g. `alice/my-wiki`). Only files under `knowledgebase/` are ever written. |
+| `GITHUB_BRANCH` | No | Branch to commit wiki changes to (default: `main`). |
 
 ### 5. Install triggers
 

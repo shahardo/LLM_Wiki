@@ -49,6 +49,7 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 | `LLM.gs` | Changes to API call structure, caching strategy, model selection |
 | `Wiki.gs` | Changes to HTML template, index/log format, metadata extraction |
 | `Ingest.gs` | Changes to ingest flow, prompt construction, image handling |
+| `GitHub.gs` | Changes to GitHub push logic, commit message format, which files are uploaded |
 | `Lint.gs` | Changes to lint passes or Lint Modify operations |
 | `SCHEMA.md` | Changes to how Gemini should behave — edit this when prompts need updating |
 

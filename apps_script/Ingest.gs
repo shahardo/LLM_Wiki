@@ -186,6 +186,11 @@ function ingestFile_(rawFile, folders, schemaText) {
   Logger.log(`ingestFile_: archiving "${rawFile.getName()}"`);
   moveFile_(rawFile, folders.archive);
 
+  if (touchedSlugs.length > 0) {
+    Logger.log(`ingestFile_: pushing ${touchedSlugs.length} file(s) to GitHub`);
+    pushIngestFilesToGithub_(folders.domain.getName(), touchedSlugs, folders);
+  }
+
   if (cacheName) {
     try { deleteContentCache_(cacheName); } catch (_) {}
   }
