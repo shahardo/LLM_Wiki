@@ -150,7 +150,7 @@ function ingestFile_(rawFile, folders, schemaText) {
     Logger.log(`ingestFile_: Pass 2 — "${page.slug}" (${page.action})`);
     try {
       const existingHtml   = readPage_(folders.wiki, page.slug);
-      const variableSuffix = _buildPass2Prompt_(page, existingHtml, imageRefs);
+      const variableSuffix = _buildPass2Prompt_(page, existingHtml, imageRefs, folders.domain);
 
       let updatedHtml;
       if (cacheName) {
@@ -160,13 +160,13 @@ function ingestFile_(rawFile, folders, schemaText) {
           return { inlineData: { mimeType: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) } };
         });
         updatedHtml = callGeminiWithParts_(schemaText, [
-          { text: _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs) },
+          { text: _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, folders.domain) },
         ].concat(blobParts));
       } else {
-        updatedHtml = callGemini_(schemaText, _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, []));
+        updatedHtml = callGemini_(schemaText, _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, [], folders.domain));
       }
 
-      const cleanHtml = _stripModelHtml_(updatedHtml);
+      const cleanHtml = _patchUpdatedTimestamp_(_stripModelHtml_(updatedHtml));
       _assertValidHtml_(cleanHtml, page.slug);
       writePage_(folders.wiki, page.slug, cleanHtml);
       touchedSlugs.push(page.slug + '.html');
@@ -180,7 +180,7 @@ function ingestFile_(rawFile, folders, schemaText) {
   // Post-processing
   // ------------------------------------------------------------------
   Logger.log('ingestFile_: updating index');
-  updateIndex_(folders.wiki);
+  updateIndex_(folders.wiki, folders.domain);
   Logger.log('ingestFile_: appending to log');
   appendLog_(folders.domain, 'INGEST', rawFile.getName(), touchedSlugs, pagePlan.source_summary || '');
   Logger.log(`ingestFile_: archiving "${rawFile.getName()}"`);
@@ -218,6 +218,26 @@ function cleanupWiki() {
   Logger.log('cleanupWiki: done');
 }
 
+// Deep reset — same as cleanupWiki but also deletes domain-icon.txt so the
+// LLM will re-recommend an emoji on the next ingest run.
+function deepCleanupWiki() {
+  const domains = getDomains_();
+  Logger.log(`deepCleanupWiki: start — domains: [${domains.join(', ')}]`);
+  domains.forEach(function(domain) {
+    try {
+      _cleanupDomain_(domain);
+      const iter = getDomainFolders_(domain).domain.getFilesByName('domain-icon.txt');
+      if (iter.hasNext()) {
+        iter.next().setTrashed(true);
+        Logger.log(`[${domain}] trashed domain-icon.txt`);
+      }
+    } catch (e) {
+      Logger.log(`[${domain}] deepCleanupWiki failed: ${e.message}`);
+    }
+  });
+  Logger.log('deepCleanupWiki: done');
+}
+
 function _cleanupDomain_(domain) {
   const folders = getDomainFolders_(domain);
   const trashed = [];
@@ -250,6 +270,18 @@ function _cleanupDomain_(domain) {
 // ---------------------------------------------------------------------------
 // Output validation
 // ---------------------------------------------------------------------------
+
+// Overwrites whatever date the LLM wrote into <meta name="updated"> with the
+// actual current timestamp (YYYY-MM-DD HH:MM), so the index always shows an
+// accurate ingest time rather than whatever date the model guessed.
+function _patchUpdatedTimestamp_(html) {
+  const d   = new Date();
+  const pad = function(n) { return n < 10 ? '0' + n : String(n); };
+  const ts  = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+              ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  return html.replace(/<meta\b[^>]*\bname="updated"\b[^>]*>/i,
+                      `<meta name="updated" content="${ts}">`);
+}
 
 // Throws if the model's HTML output does not look like a complete HTML document.
 // Guards against garbage responses (truncated output, error messages, leftover fences).
@@ -294,13 +326,20 @@ function _buildPass1Prompt_(indexHtml, rawContent) {
   return `Current wiki index:\n${indexHtml}\n\n---\nNew source document:\n${rawContent}\n\n---\n${_getPass1Task_()}`;
 }
 
-function _buildPass2Prompt_(page, existingHtml, imageRefs) {
+function _buildPass2Prompt_(page, existingHtml, imageRefs, domainFolder) {
   // Variable suffix for a cached call.
-  const lang   = getWikiLanguage_();
-  const action = page.action === 'create' ? 'Create' : 'Update';
+  const lang        = getWikiLanguage_();
+  const action      = page.action === 'create' ? 'Create' : 'Update';
+  const rawName     = domainFolder.getName();
+  const domainLabel = rawName.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  const domainEmoji = getDomainEmoji_(domainFolder);
+  const arrow       = isRtlLanguage_() ? '→' : '←'; // → for RTL, ← for LTR
   let prompt =
     `Task: ${action} the wiki page for "${page.title}" (slug: ${page.slug}).\n` +
-    `Reason: ${page.reason}\n`;
+    `Reason: ${page.reason}\n` +
+    `Back-link in header-left must be exactly:\n` +
+    `  <a href="index.html">${arrow} <span class="domain-icon">${domainEmoji}</span> ${domainLabel} Index</a>\n` +
+    `(Do not alter the emoji, arrow, or domain name; do not add span.domain-icon anywhere else in the header.)\n`;
   if (lang.toLowerCase() !== 'english') {
     prompt += `The page <title> tag and <h1> heading must be written in **${lang}**.\n`;
   }
@@ -316,11 +355,11 @@ function _buildPass2Prompt_(page, existingHtml, imageRefs) {
   return prompt;
 }
 
-function _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs) {
+function _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, domainFolder) {
   // Self-contained version used when caching is unavailable.
   return (
     `Current wiki index:\n${indexHtml}\n\n---\n` +
     `New source document:\n${rawContent}\n\n---\n` +
-    _buildPass2Prompt_(page, existingHtml, imageRefs)
+    _buildPass2Prompt_(page, existingHtml, imageRefs, domainFolder)
   );
 }

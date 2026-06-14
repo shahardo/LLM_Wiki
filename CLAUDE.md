@@ -66,9 +66,19 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 - Intra-wiki links: `<a href="slug.html">Label</a>` — relative paths, `.html` extension
 
 ### Metadata
-- Every wiki page has `<meta name="type">`, `<meta name="updated">`, `<meta name="sources">` in `<head>`
+- Every wiki page has `<meta name="type">`, `<meta name="updated">`, `<meta name="sources">`, `<meta name="icon">` in `<head>`
 - These are read by `_extractMeta_()` in `Wiki.gs` to build `index.html`
 - Do not change meta tag names without updating `_extractMeta_()` and `SCHEMA.md`
+
+### Icons
+- Three levels: a fixed wiki logo (📖, in `.wiki-logo`), a per-domain icon (`.domain-icon`, chosen once by the LLM and cached in `domain-icon.txt` in each domain folder), and a per-page icon (`.page-icon`, chosen by the LLM and stored in `<meta name="icon">`)
+- `getDomainEmoji_(domainFolder)` in `Config.gs` reads `domain-icon.txt`; if the file is absent it calls `_recommendDomainEmoji_()` (one LLM call), writes the result to `domain-icon.txt`, and returns it — all subsequent calls just read the file
+- To override a domain's icon: edit or replace `domain-icon.txt` in Drive directly; the next ingest will pick up the new value
+- The domain emoji is injected into the Pass 2 prompt by `_buildPass2Prompt_()` in `Ingest.gs` — the LLM pastes it verbatim into `span.domain-icon`; it does not invent it
+- The page icon is chosen by the LLM per SCHEMA.md instructions and must match across `<meta name="icon">`, `span.page-icon` in the header, and `span.page-icon` in `<h1>`
+- `index.html` and `log.html` headers show `DOMAIN_EMOJI` as a placeholder in `INDEX_TEMPLATE`/`LOG_TEMPLATE`; `updateIndex_()` and `appendLog_()` replace it with the resolved emoji on write
+- `updateIndex_()` extracts each page's icon via `_extractMeta_(html, 'icon')` and shows it in the index table's first column; pages without the meta tag fall back to 📄
+- All icon styling (`.wiki-logo`, `.header-left`, `.header-right`, `.domain-icon`, `.page-icon`, `.icon-cell`) lives in `CSS_BASE_` — no per-page styling
 
 ### Prompt caching
 - `createContentCache_()` in `Gemini.gs` caches the shared prefix (schema + index + raw content) **once per ingest run**
@@ -109,10 +119,13 @@ After pushing, trigger installation is preserved — no need to re-run `setupTri
 
 To test a single domain manually, call `ingestDomain_('energy_policy', getSchemaText_())` or `lintDomain_('energy_policy', getSchemaText_())` directly from the Apps Script editor.
 
+`appsscript.json` declares `"executionApi": {"access": "MYSELF"}`, so any function can also be invoked from the terminal with `npx clasp run <functionName>` (e.g. `npx clasp run runAllTests`) once the one-time GCP project linking from README.md §Setup 6 is done. This runs the latest saved code and prints `Logger.log` output to the terminal — useful for tests and debug helpers without opening the editor.
+
 ---
 
 ## Adding a new knowledge domain
 
 1. Create the folder structure in Google Drive: `knowledgebase/<name>/raw/`, `archive/`, `wiki/`
+2. On the first ingest run the LLM will automatically choose an emoji for the domain and save it to `domain-icon.txt` in the domain folder. To set it manually instead, create `domain-icon.txt` yourself with a single emoji before the first ingest.
 
 No code changes or redeploy needed — `getDomains_()` in `Config.gs` discovers domains automatically by listing subfolders of `KNOWLEDGEBASE_FOLDER_ID`. `wiki.css` is created/updated automatically by `ensureWikiCss_()` on the first ingest run for the new domain.

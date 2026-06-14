@@ -111,6 +111,26 @@ Run `setupTriggers()` once from the Apps Script editor. This installs:
 - An every-5-minute trigger for `checkAllDomains()` (ingest)
 - A daily trigger at 2 AM for `lintAllDomains()` (lint)
 
+### 6. Enable running functions from the terminal (optional)
+
+`appsscript.json` already declares `"executionApi": {"access": "MYSELF"}`, which lets you invoke any function via `npx clasp run <functionName>` instead of using the Apps Script editor's function dropdown. This requires a one-time manual setup, because `clasp run` only works when the project is bound to a **standard GCP project** with the Apps Script API enabled (the default GCP project Apps Script creates for new projects does not support this).
+
+1. In the Apps Script editor: **Project Settings** → **Google Cloud Platform (GCP) Project** → **Change project** → enter the project number of a standard GCP project (create one in the [Cloud Console](https://console.cloud.google.com) if you don't have one)
+2. In that GCP project: **APIs & Services → Library** → search for **Apps Script API** → **Enable**
+3. Push the updated `appsscript.json`: `npx clasp push`
+4. Re-authenticate clasp so its cached token includes the `script.projects` scope: `npx clasp login`
+
+Then from `apps_script/`:
+
+```bash
+npx clasp run runAllTests
+npx clasp run runIntegrationTests
+npx clasp run lintAllDomains
+npx clasp run checkAllDomains
+```
+
+`clasp run` executes the latest **saved** code (not a redeployed version) and prints `Logger.log` output plus the function's return value to your terminal. Functions that take arguments can be called with `--params '[...]'`, e.g. `npx clasp run debugIngestFile --params '["<fileId>"]'`.
+
 ---
 
 ## Usage
@@ -162,11 +182,11 @@ Set `MODEL_PROVIDER` in Script Properties to `groq` (or `gemini` to switch back)
 
 ### Unit tests
 
-Select `runAllTests` from the function dropdown in the Apps Script editor and click **Run**. Fast and free — no Drive or LLM calls. Tests cover all pure functions: HTML escaping, metadata extraction, prompt builders, stub page generation.
+Select `runAllTests` from the function dropdown in the Apps Script editor and click **Run** (or `npx clasp run runAllTests` from the terminal — see [Setup §6](#6-enable-running-functions-from-the-terminal-optional)). Fast and free — no Drive or LLM calls. Tests cover all pure functions: HTML escaping, metadata extraction, prompt builders, stub page generation.
 
 ### Integration tests
 
-Select `runIntegrationTests` and click **Run**. This:
+Select `runIntegrationTests` and click **Run** (or `npx clasp run runIntegrationTests`). This:
 1. Creates a `_test_` domain folder structure under `knowledgebase/` in Drive
 2. Seeds `raw/` with a `.txt` file and a Google Doc
 3. Optionally copies a PDF if `TEST_PDF_FILE_ID` is set in Script Properties
@@ -202,3 +222,4 @@ Runs the full pipeline on that one file, moves it to `archive/`, writes wiki pag
 - **Prompt caching** — when using Gemini, the shared context (schema + index + raw document) is cached once per ingest run; all per-page Pass 2 calls reference the cache, reducing cost proportionally to the number of pages touched; Groq falls back gracefully to direct calls
 - **No vector database** — the `index.html` of each domain fits in a single context window and serves as the navigation catalog; the LLM reads it to identify relevant pages before answering queries
 - **Append-only log** — `log.html` is never truncated; it provides a full audit trail of every ingest and lint run
+- **Emoji icons, not images** — every page carries a wiki logo (📖), a per-domain icon (chosen once by the LLM and persisted in `domain-icon.txt` inside the domain folder), and a per-page icon chosen by the LLM and stored in `<meta name="icon">`; emoji require no external assets, render natively everywhere, and stay legible in both LTR and RTL layouts. To override a domain icon, edit its `domain-icon.txt` directly in Drive

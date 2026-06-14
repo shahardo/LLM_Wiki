@@ -2,6 +2,8 @@
 // Test.gs — unit tests + integration tests + debug helpers
 //
 // UNIT TESTS:        select runAllTests → Run (fast, free, no Drive/LLM calls)
+// DRIVE TESTS:       select runDriveTests → Run (needs Drive, no LLM; ~5 seconds)
+//                    Exercises updateIndex_, appendLog_, ensureWikiCss_ directly.
 // INTEGRATION TESTS: select runIntegrationTests → Run
 //                    Creates a _test_ domain, ingests sample files, verifies
 //                    wiki output, then deletes everything. Uses LLM API.
@@ -89,6 +91,10 @@ function _testExtractMeta_() {
   assertEqual_(_extractMeta_(html, 'type'),    'article',    'extracts type');
   assertEqual_(_extractMeta_(html, 'updated'), '2024-01-01', 'extracts updated');
   assertEqual_(_extractMeta_(html, 'sources'), '',           'missing tag → empty string');
+
+  // LLMs sometimes write content= before name= — must still extract correctly.
+  const reordered = '<meta content="🔬" name="icon">';
+  assertEqual_(_extractMeta_(reordered, 'icon'), '🔬', 'extracts content when content= precedes name=');
 }
 
 function _testExtractTitle_() {
@@ -135,6 +141,7 @@ function _testBuildPass2Prompt_() {
   assertContains_(out, 'Create',       'create action present');
   assertContains_(out, 'Solar Energy', 'title present');
   assertContains_(out, 'solar',        'slug present');
+  assertContains_(out, 'Domain icon',  'domain icon instruction present');
 
   const updatePage = { slug: 'wind', title: 'Wind', action: 'update', reason: 'more data' };
   const out2 = _buildPass2Prompt_(updatePage, '<html>existing</html>', []);
@@ -220,6 +227,10 @@ function runIntegrationTests() {
     assert_(logIter.hasNext(), 'Integration: log.html created in domain folder');
     Logger.log('PASS  log.html created');
 
+    assert_(folders.domain.getFilesByName('domain-icon.txt').hasNext(),
+            'Integration: domain-icon.txt created by getDomainEmoji_');
+    Logger.log('PASS  domain-icon.txt created');
+
     wikiPages.forEach(function(page) {
       const html = readFile_(page);
       assertContains_(html, '<meta name="type"',    'Integration: ' + page.getName() + ' has type meta tag');
@@ -237,6 +248,119 @@ function runIntegrationTests() {
       Logger.log('Cleanup: _test_ domain folder moved to trash.');
     } catch (e) {
       Logger.log('Cleanup warning: could not trash _test_ folder — ' + e.message);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Drive tests — hit Drive but NOT the LLM; ~5 seconds
+//
+// Exercises getDomainEmoji_(), updateIndex_(), and appendLog_() to catch
+// regressions where those functions throw before moveFile_() runs (which
+// would leave raw/ files un-archived).
+//
+// getDomainEmoji_() is tested by pre-seeding domain-icon.txt — this covers
+// the normal code path (file exists → read it) without triggering an LLM call.
+// ---------------------------------------------------------------------------
+
+function runDriveTests() {
+  Logger.log('=== Drive tests ===');
+  const folders = getDomainFolders_(_TEST_DOMAIN_);
+  ensureWikiCss_(folders.wiki);
+
+  try {
+
+    // ---- 0. Seed domain-icon.txt so getDomainEmoji_ reads the file
+    //         rather than calling the LLM (which is not under test here) ----
+    const TEST_DOMAIN_EMOJI = '🔬';
+    folders.domain.createFile('domain-icon.txt', TEST_DOMAIN_EMOJI, 'text/plain');
+
+    // Verify getDomainEmoji_ reads the file correctly.
+    assertEqual_(getDomainEmoji_(folders.domain), TEST_DOMAIN_EMOJI,
+                 'Drive: getDomainEmoji_ reads emoji from domain-icon.txt');
+    Logger.log('PASS  getDomainEmoji_ reads domain-icon.txt');
+
+    // ---- 1. Write two test pages directly into wiki/ (no LLM needed) ----
+
+    // Page with an icon meta tag
+    const pageWithIcon =
+      '<!DOCTYPE html><html lang="en"><head>' +
+      '<meta charset="UTF-8">' +
+      '<meta name="type" content="concept">' +
+      '<meta name="updated" content="2025-01-01">' +
+      '<meta name="sources" content="test.txt">' +
+      '<meta name="icon" content="🧪">' +
+      '<title>Test Concept</title>' +
+      '<link rel="stylesheet" href="wiki.css">' +
+      '</head><body>' +
+      '<header><div class="header-left"><span class="wiki-logo">📖</span>' +
+      '<a href="index.html">← Index</a></div></header>' +
+      '<h1><span class="page-icon">🧪</span> Test Concept</h1>' +
+      '<p>A paragraph describing the test concept in detail.</p>' +
+      '</body></html>';
+    writePage_(folders.wiki, 'test-concept', pageWithIcon);
+
+    // Page without an icon meta tag (simulates a pre-icon-support page)
+    const pageWithoutIcon =
+      '<!DOCTYPE html><html lang="en"><head>' +
+      '<meta charset="UTF-8">' +
+      '<meta name="type" content="entity">' +
+      '<meta name="updated" content="2024-06-01">' +
+      '<meta name="sources" content="old.txt">' +
+      '<title>Old Entity</title>' +
+      '<link rel="stylesheet" href="wiki.css">' +
+      '</head><body>' +
+      '<header><a href="index.html">← Index</a></header>' +
+      '<h1>Old Entity</h1>' +
+      '<p>This page predates icon support.</p>' +
+      '</body></html>';
+    writePage_(folders.wiki, 'old-entity', pageWithoutIcon);
+
+    // ---- 2. updateIndex_: must not throw; domain emoji and page icons must appear ----
+    // Historically this threw TypeError before the domain-folder-as-parameter fix,
+    // causing ingestFile_ to abort before moveFile_ ran (raw/ files stayed un-archived).
+    updateIndex_(folders.wiki, folders.domain);
+
+    const indexIter = folders.wiki.getFilesByName('index.html');
+    assert_(indexIter.hasNext(), 'Drive: index.html created');
+    const indexHtml = indexIter.next().getBlob().getDataAsString();
+
+    assertContains_(indexHtml, TEST_DOMAIN_EMOJI, 'Drive: domain emoji from domain-icon.txt in index h1');
+    assertContains_(indexHtml, '🧪',              'Drive: page icon from meta tag in index row');
+    assertContains_(indexHtml, '📄',              'Drive: fallback icon 📄 for page without meta tag');
+    assertContains_(indexHtml, 'icon-cell',        'Drive: icon-cell class present in index rows');
+    assertContains_(indexHtml, 'Test Concept',     'Drive: page title in index');
+    assertContains_(indexHtml, 'Old Entity',       'Drive: legacy page title in index');
+    assert_(!indexHtml.includes('DOMAIN_EMOJI'),   'Drive: DOMAIN_EMOJI placeholder replaced in index');
+
+    // Type and Updated columns must be populated, not empty <td>s.
+    assertContains_(indexHtml, '<td>concept</td>',    'Drive: type column populated for test-concept');
+    assertContains_(indexHtml, '<td>2025-01-01</td>', 'Drive: updated column populated for test-concept');
+    assertContains_(indexHtml, '<td>entity</td>',     'Drive: type column populated for old-entity');
+    assertContains_(indexHtml, '<td>2024-06-01</td>', 'Drive: updated column populated for old-entity');
+    Logger.log('PASS  updateIndex_ completed without error and produced correct output');
+
+    // ---- 3. appendLog_: must not throw; domain emoji must replace placeholder ----
+    appendLog_(folders.domain, 'TEST', 'test.txt', ['test-concept.html'], 'drive test run');
+
+    const logIter = folders.domain.getFilesByName('log.html');
+    assert_(logIter.hasNext(), 'Drive: log.html created');
+    const logHtml = logIter.next().getBlob().getDataAsString();
+    assertContains_(logHtml, 'TEST',              'Drive: operation appears in log');
+    assertContains_(logHtml, 'test-concept.html', 'Drive: touched slug in log');
+    assertContains_(logHtml, TEST_DOMAIN_EMOJI,   'Drive: domain emoji from domain-icon.txt in log h1');
+    assert_(!logHtml.includes('DOMAIN_EMOJI'),    'Drive: DOMAIN_EMOJI placeholder replaced in log');
+    Logger.log('PASS  appendLog_ completed without error');
+
+    Logger.log('');
+    Logger.log('All Drive tests passed.');
+
+  } finally {
+    try {
+      folders.domain.setTrashed(true);
+      Logger.log('Cleanup: _test_ domain folder trashed.');
+    } catch (e) {
+      Logger.log('Cleanup warning: ' + e.message);
     }
   }
 }

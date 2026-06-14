@@ -36,17 +36,24 @@ Allowed content elements: `<p>`, `<h2>`, `<h3>`, `<ul>`, `<ol>`, `<li>`, `<block
   <meta charset="UTF-8">
   <meta name="type" content="entity|concept|synthesis">
   <meta name="tags" content="tag1,tag2,tag3">
-  <meta name="updated" content="YYYY-MM-DD">
+  <meta name="updated" content="YYYY-MM-DD HH:MM">
   <meta name="sources" content="filename1.txt,filename2.pdf">
+  <meta name="icon" content="emoji">
   <title>Page Title</title>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
   <header>
-    <a href="index.html">← Index</a>
-    <span class="meta">type: entity | updated: 2025-01-15 | sources: report.pdf</span>
+    <div class="header-left">
+      <span class="wiki-logo">📖</span>
+      <a href="index.html">← <span class="domain-icon">DOMAIN_EMOJI</span> Domain Name Index</a>
+    </div>
+    <div class="header-right">
+      <span class="page-icon">PAGE_EMOJI</span>
+      <span class="meta">type: entity | updated: 2025-01-15 | sources: report.pdf</span>
+    </div>
   </header>
-  <h1>Page Title</h1>
+  <h1><span class="page-icon">PAGE_EMOJI</span> Page Title</h1>
 
   <h2>Overview</h2>
   <p>Summary paragraph. Cross-link to related pages: <a href="related-slug.html">Related Topic</a>.</p>
@@ -112,12 +119,16 @@ Rules:
 
 ```html
 <tr>
+  <td>📄</td>
   <td><a href="slug.html">Page Title</a></td>
   <td>entity|concept|synthesis</td>
   <td>One-sentence summary of the page content.</td>
   <td>YYYY-MM-DD</td>
 </tr>
 ```
+
+The first cell holds the page's icon emoji (from `<meta name="icon">`); the index is rebuilt
+programmatically by `updateIndex_()`, so you never need to write this row by hand.
 
 ## Log Table Row Format
 
@@ -165,8 +176,11 @@ Rules:
 **Task:** Return the complete, updated HTML for the specified page.
 
 Rules:
-- If **updating**: integrate new information without discarding existing content; update `<meta name="updated">` to today's date; append the new source filename to `<meta name="sources">`
+- If **updating**: integrate new information without discarding existing content; update `<meta name="updated">` to today's date; append the new source filename to `<meta name="sources">`; keep the existing `<meta name="icon">` value unless the page's topic has fundamentally changed
 - If **creating**: build a complete new page following the content page template above
+- Choose a single emoji for `<meta name="icon">` that best represents this page's specific topic (not the domain in general). Use the same emoji in the `span.page-icon` elements in the header and `<h1>`. Use a neutral fallback of 📄 when no more specific emoji applies. Do not use flags or skin-tone modifiers
+- The prompt specifies the exact back-link HTML for `header-left` including the arrow character (← for LTR, → for RTL), the `span.domain-icon` emoji, and the domain name — copy it verbatim; do not alter the arrow, emoji, or domain name, and do not add a `span.domain-icon` anywhere else in the header
+- Set `<meta name="updated">` to today's date and time as `YYYY-MM-DD HH:MM` (the script will overwrite this with the exact ingest timestamp anyway)
 - Include images using `<img src="images/…">` when the source is a visual file and the image is relevant to the page
 - Include a "Related Pages" section with `<a>` links to relevant pages found in the index
 - Output valid HTML only — no markdown, no commentary, no code fences

@@ -67,7 +67,7 @@ function lintDomain_(domain, schemaText) {
   _applyLintModify_(contradictions, structure, folders.wiki, schemaText, indexHtml);
 
   // Rebuild index after all mutations.
-  updateIndex_(folders.wiki);
+  updateIndex_(folders.wiki, folders.domain);
 
   // ------------------------------------------------------------------
   // Log

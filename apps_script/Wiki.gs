@@ -112,6 +112,14 @@ tr.severity-low    td { background: #e8f5e9; }
 .badge-high   { background: #cf222e; }
 .badge-medium { background: #d29922; }
 .badge-low    { background: #1a7f37; }
+
+/* ---- Icons (wiki logo, domain icon, page icon) ---- */
+.wiki-logo               { font-size: 18px; line-height: 1; flex-shrink: 0; }
+.header-left             { display: flex; align-items: center; gap: 8px; }
+.header-right            { display: flex; align-items: center; gap: 6px; }
+.domain-icon, .page-icon { font-size: 18px; line-height: 1; }
+.icon-cell               { text-align: center; font-size: 18px; width: 40px; padding: 6px 4px; }
+h1 .page-icon            { font-size: 1.5rem; vertical-align: middle; }
 `;
 
 const CSS_RTL_SUPPLEMENT_ = `
@@ -139,10 +147,10 @@ const INDEX_TEMPLATE = `<!DOCTYPE html>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
-  <h1>Index</h1>
+  <h1><span class="wiki-logo">📖</span> <span class="domain-icon">DOMAIN_EMOJI</span> Index</h1>
   <table>
     <thead>
-      <tr><th>Page</th><th>Type</th><th>Summary</th><th>Updated</th></tr>
+      <tr><th>Icon</th><th>Page</th><th>Type</th><th>Summary</th><th>Updated</th></tr>
     </thead>
     <tbody>
     </tbody>
@@ -158,7 +166,7 @@ const LOG_TEMPLATE = `<!DOCTYPE html>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
-  <h1>Operations Log</h1>
+  <h1><span class="wiki-logo">📖</span> <span class="domain-icon">DOMAIN_EMOJI</span> Operations Log</h1>
   <table>
     <thead>
       <tr><th>Date</th><th>Operation</th><th>Source</th><th>Pages Touched</th><th>Notes</th></tr>
@@ -189,14 +197,16 @@ function writePage_(wikiFolder, slug, html) {
 // Reads metadata from every .html page in wikiFolder (skipping index.html)
 // and rebuilds the <tbody> of index.html.
 // ---------------------------------------------------------------------------
-function updateIndex_(wikiFolder) {
-  const rows = [];
+function updateIndex_(wikiFolder, domainFolder) {
+  const rows        = [];
+  const domainEmoji = getDomainEmoji_(domainFolder);
 
   listFiles_(wikiFolder).forEach(function(file) {
     const name = file.getName();
     if (name === 'index.html' || !name.endsWith('.html')) return;
 
     const html    = readFile_(file);
+    const icon    = _extractMeta_(html, 'icon') || '📄';
     const title   = _extractTitle_(html);
     const type    = _extractMeta_(html, 'type');
     const updated = _extractMeta_(html, 'updated');
@@ -204,6 +214,7 @@ function updateIndex_(wikiFolder) {
 
     rows.push(
       `      <tr>\n` +
+      `        <td class="icon-cell">${icon}</td>\n` +
       `        <td><a href="${name}">${_esc_(title)}</a></td>\n` +
       `        <td>${_esc_(type)}</td>\n` +
       `        <td>${_esc_(summary)}</td>\n` +
@@ -220,6 +231,7 @@ function updateIndex_(wikiFolder) {
     /(<tbody>)([\s\S]*?)(<\/tbody>)/,
     `$1\n${rows.join('\n')}\n    $3`
   );
+  content = content.replace('DOMAIN_EMOJI', domainEmoji);
   indexFile.setContent(content);
 }
 
@@ -230,7 +242,7 @@ function updateIndex_(wikiFolder) {
 // Appends a single <tr> row to log.html in the domain folder.
 function appendLog_(domainFolder, operation, source, pageSlugs, notes) {
   const logFile = getOrCreateFile_(domainFolder, 'log.html', LOG_TEMPLATE, 'text/html');
-  const content = readFile_(logFile);
+  let   content = readFile_(logFile);
   const date    = new Date().toISOString();
 
   const row =
@@ -242,7 +254,9 @@ function appendLog_(domainFolder, operation, source, pageSlugs, notes) {
     `        <td>${_esc_(notes)}</td>\n` +
     `      </tr>`;
 
-  logFile.setContent(content.replace(/<\/tbody>/, `${row}\n    </tbody>`));
+  content = content.replace(/<\/tbody>/, `${row}\n    </tbody>`);
+  content = content.replace('DOMAIN_EMOJI', getDomainEmoji_(domainFolder));
+  logFile.setContent(content);
 }
 
 // ---------------------------------------------------------------------------
@@ -250,8 +264,17 @@ function appendLog_(domainFolder, operation, source, pageSlugs, notes) {
 // ---------------------------------------------------------------------------
 
 function _extractMeta_(html, name) {
-  const m = html.match(new RegExp(`<meta\\s+name="${name}"\\s+content="([^"]*)"`, 'i'));
-  return m ? m[1] : '';
+  // Find each <meta> tag and check its name=/content= attributes independently,
+  // regardless of order — LLMs sometimes write content= before name=.
+  const tagRe = /<meta\b[^>]*>/gi;
+  let tag;
+  while ((tag = tagRe.exec(html)) !== null) {
+    const nameMatch = tag[0].match(/\bname\s*=\s*"([^"]*)"/i);
+    if (!nameMatch || nameMatch[1] !== name) continue;
+    const contentMatch = tag[0].match(/\bcontent\s*=\s*"([^"]*)"/i);
+    return contentMatch ? contentMatch[1] : '';
+  }
+  return '';
 }
 
 function _extractTitle_(html) {

@@ -88,6 +88,38 @@ function getWikiLanguage_() {
   return PropertiesService.getScriptProperties().getProperty('WIKI_LANGUAGE') || 'English';
 }
 
+// Returns the emoji icon for a knowledge domain, reading from domain-icon.txt
+// in the domain folder.  On the first call for a domain the file does not yet
+// exist, so the LLM is asked to choose an appropriate emoji which is then saved
+// to domain-icon.txt.  All subsequent calls read the cached file — no further
+// LLM calls are made unless you delete the file.  Falls back to 📚 on error.
+function getDomainEmoji_(domainFolder) {
+  const iter = domainFolder.getFilesByName('domain-icon.txt');
+  if (iter.hasNext()) return iter.next().getBlob().getDataAsString('UTF-8').trim();
+
+  const emoji = _recommendDomainEmoji_(domainFolder.getName());
+  domainFolder.createFile('domain-icon.txt', emoji, 'text/plain');
+  Logger.log('getDomainEmoji_: stored "' + emoji + '" for "' + domainFolder.getName() + '"');
+  return emoji;
+}
+
+// Asks the configured LLM to choose one emoji for a domain.
+// Returns a fallback of 📚 if the call fails or the response is not an emoji.
+function _recommendDomainEmoji_(domainName) {
+  const displayName = domainName.replace(/_/g, ' ');
+  try {
+    const emoji = callGemini_(
+      'You are a helpful assistant. Respond with exactly one emoji and nothing else.',
+      'What single emoji best represents a knowledge base about "' + displayName + '"?'
+    ).trim();
+    if (emoji && emoji.length <= 10) return emoji;
+    Logger.log('_recommendDomainEmoji_: unexpected response: ' + emoji);
+  } catch (e) {
+    Logger.log('_recommendDomainEmoji_: LLM call failed — ' + e.message);
+  }
+  return '📚';
+}
+
 const RTL_LANGUAGES_ = new Set([
   'arabic', 'hebrew', 'persian', 'farsi', 'urdu',
   'yiddish', 'pashto', 'sindhi', 'kurdish', 'uyghur',
