@@ -333,11 +333,12 @@ function _buildQueryFormHtml_() {
     return `<label style="display:inline-block;margin:4px 8px">` +
            `<input type="radio" name="domain" value="${_esc_(d)}"> ${icon} ${_esc_(label)}</label>`;
   }).join('');
+  const formAction = ScriptApp.getService().getUrl();
 
   return `<!DOCTYPE html>
 <html><body style="font-family:sans-serif;max-width:480px;margin:40px auto">
 <h2>Wiki Query</h2>
-<form method="get">
+<form method="get" target="_top" action="${_esc_(formAction)}">
   <p><input name="q" placeholder="Ask a question" style="width:100%" required></p>
   <fieldset>
     <legend>Domain</legend>
@@ -346,7 +347,6 @@ function _buildQueryFormHtml_() {
     </label>
     ${domainButtons}
   </fieldset>
-  <p><input name="key" placeholder="API key (if required)" style="width:100%"></p>
   <button type="submit">Ask</button>
 </form>
 </body></html>`;

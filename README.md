@@ -107,7 +107,7 @@ In the Apps Script editor → **Project Settings → Script Properties**, add:
 | `GITHUB_TOKEN` | No | GitHub personal access token (classic or fine-grained) with `contents: write` on the target repo. When set, newly created/updated wiki pages are pushed to GitHub after each ingest run. |
 | `GITHUB_REPO` | No (required when `GITHUB_TOKEN` is set) | Target repository in `owner/repo` format (e.g. `alice/my-wiki`). Only files under `knowledgebase/` are ever written. Also used by the query endpoint to build citation links, if set. |
 | `GITHUB_BRANCH` | No | Branch to commit wiki changes to (default: `main`). |
-| `QUERY_API_KEY` | No (but recommended once deployed) | Shared secret for the query endpoint (see [Querying the wiki](#querying-the-wiki)). Required as `?key=...` on every request. If unset, the endpoint is unauthenticated and callable by anyone with the URL. |
+| `QUERY_API_KEY` | No (but recommended once deployed) | Shared secret for the query endpoint (see [Querying the wiki](#querying-the-wiki)). Required as `?key=...` on every request. If unset, the endpoint is unauthenticated and callable by anyone with the URL. The query form does not expose a field for this — append `&key=...` to the URL manually if set. |
 
 ### 5. Install triggers
 
@@ -231,7 +231,7 @@ Set `MODEL_PROVIDER` in Script Properties to `groq` (or `gemini` to switch back)
 
 ### Querying the wiki
 
-Once deployed (see [Setup §7](#7-deploy-the-web-app-for-the-query-endpoint)), visiting the `/exec` URL with no `q` parameter shows a simple form: a question box, one button per knowledge domain (plus a default **🤖 Let AI decide**), and an optional API key field.
+Once deployed (see [Setup §7](#7-deploy-the-web-app-for-the-query-endpoint)), visiting the `/exec` URL with no `q` parameter shows a simple form: a question box and one button per knowledge domain (plus a default **🤖 Let AI decide**). If `QUERY_API_KEY` is set, the form has no field for it — append `&key=...` to the URL manually.
 
 `doGet`/`doPost` accept:
 
