@@ -113,8 +113,8 @@ tr.severity-low    td { background: #e8f5e9; }
 .badge-medium { background: #d29922; }
 .badge-low    { background: #1a7f37; }
 
-/* ---- Icons (wiki logo, domain icon, page icon) ---- */
-.wiki-logo               { font-size: 18px; line-height: 1; flex-shrink: 0; }
+/* ---- Logo and icons (domain icon, page icon) ---- */
+.wiki-logo               { height: 24px; width: auto; max-width: none; display: inline-block; vertical-align: middle; margin: 0; border: none; border-radius: 0; flex-shrink: 0; }
 .header-left             { display: flex; align-items: center; gap: 8px; }
 .header-right            { display: flex; align-items: center; gap: 6px; }
 .domain-icon, .page-icon { font-size: 18px; line-height: 1; }
@@ -147,7 +147,7 @@ const INDEX_TEMPLATE = `<!DOCTYPE html>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
-  <h1><span class="wiki-logo">📖</span> <span class="domain-icon">DOMAIN_EMOJI</span> Index</h1>
+  <h1><img class="wiki-logo" src="logo.png" alt="LLM Wiki logo"> <span class="domain-icon">DOMAIN_EMOJI</span> Index</h1>
   <table>
     <thead>
       <tr><th>Icon</th><th>Page</th><th>Type</th><th>Summary</th><th>Updated</th></tr>
@@ -166,7 +166,7 @@ const LOG_TEMPLATE = `<!DOCTYPE html>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
-  <h1><span class="wiki-logo">📖</span> <span class="domain-icon">DOMAIN_EMOJI</span> Operations Log</h1>
+  <h1><img class="wiki-logo" src="logo.png" alt="LLM Wiki logo"> <span class="domain-icon">DOMAIN_EMOJI</span> Operations Log</h1>
   <table>
     <thead>
       <tr><th>Date</th><th>Operation</th><th>Source</th><th>Pages Touched</th><th>Notes</th></tr>
@@ -271,7 +271,7 @@ const QUERY_LOG_TEMPLATE = `<!DOCTYPE html>
   <link rel="stylesheet" href="wiki.css">
 </head>
 <body>
-  <h1><span class="wiki-logo">📖</span> 🔍 Query Log</h1>
+  <h1><img class="wiki-logo" src="logo.png" alt="LLM Wiki logo"> 🔍 Query Log</h1>
   <table>
     <thead>
       <tr><th>Date</th><th>Question</th><th>Domain</th><th>Sources</th><th>Answer</th></tr>
@@ -286,6 +286,7 @@ const QUERY_LOG_TEMPLATE = `<!DOCTYPE html>
 function appendQueryLog_(question, domain, sources, answerHtml) {
   const root = DriveApp.getFolderById(getKnowledgebaseFolderId_());
   if (!root.getFilesByName('wiki.css').hasNext()) ensureWikiCss_(root);
+  ensureWikiLogo_(root);
 
   const logFile = getOrCreateFile_(root, 'query-log.html', QUERY_LOG_TEMPLATE, 'text/html');
   let   content = readFile_(logFile);

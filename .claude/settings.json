@@ -3,7 +3,9 @@
     "allow": [
       "Bash(npx clasp *)",
       "Bash(cat *)",
-      "Read(*)"
+      "Read(**)",
+      "Bash(identify *)",
+      "Bash(curl -s https://oauth2.googleapis.com/tokeninfo?*)"
     ]
   }
 }

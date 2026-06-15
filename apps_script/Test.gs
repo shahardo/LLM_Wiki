@@ -3,7 +3,8 @@
 //
 // UNIT TESTS:        select runAllTests → Run (fast, free, no Drive/LLM calls)
 // DRIVE TESTS:       select runDriveTests → Run (needs Drive, no LLM; ~5 seconds)
-//                    Exercises updateIndex_, appendLog_, ensureWikiCss_ directly.
+//                    Exercises updateIndex_, appendLog_, ensureWikiCss_,
+//                    ensureWikiLogo_ directly.
 // INTEGRATION TESTS: select runIntegrationTests → Run
 //                    Creates a _test_ domain, ingests sample files, verifies
 //                    wiki output, then deletes everything. Uses LLM API.
@@ -356,8 +357,13 @@ function runDriveTests() {
   Logger.log('=== Drive tests ===');
   const folders = getDomainFolders_(_TEST_DOMAIN_);
   ensureWikiCss_(folders.wiki);
+  ensureWikiLogo_(folders.wiki);
 
   try {
+
+    // ---- 0a. ensureWikiLogo_: logo.png written to wiki/ ----
+    assert_(folders.wiki.getFilesByName('logo.png').hasNext(), 'Drive: ensureWikiLogo_ wrote logo.png');
+    Logger.log('PASS  ensureWikiLogo_ wrote logo.png');
 
     // ---- 0. Seed domain-icon.txt so getDomainEmoji_ reads the file
     //         rather than calling the LLM (which is not under test here) ----
@@ -382,7 +388,7 @@ function runDriveTests() {
       '<title>Test Concept</title>' +
       '<link rel="stylesheet" href="wiki.css">' +
       '</head><body>' +
-      '<header><div class="header-left"><span class="wiki-logo">📖</span>' +
+      '<header><div class="header-left"><img class="wiki-logo" src="logo.png" alt="LLM Wiki logo">' +
       '<a href="index.html">← Index</a></div></header>' +
       '<h1><span class="page-icon">🧪</span> Test Concept</h1>' +
       '<p>A paragraph describing the test concept in detail.</p>' +
@@ -418,6 +424,7 @@ function runDriveTests() {
     assertContains_(indexHtml, '🧪',              'Drive: page icon from meta tag in index row');
     assertContains_(indexHtml, '📄',              'Drive: fallback icon 📄 for page without meta tag');
     assertContains_(indexHtml, 'icon-cell',        'Drive: icon-cell class present in index rows');
+    assertContains_(indexHtml, '<img class="wiki-logo" src="logo.png"', 'Drive: index.html uses image wiki logo');
     assertContains_(indexHtml, 'Test Concept',     'Drive: page title in index');
     assertContains_(indexHtml, 'Old Entity',       'Drive: legacy page title in index');
     assert_(!indexHtml.includes('DOMAIN_EMOJI'),   'Drive: DOMAIN_EMOJI placeholder replaced in index');
@@ -448,6 +455,7 @@ function runDriveTests() {
     assertContains_(logHtml, 'test-concept.html', 'Drive: touched slug in log');
     assertContains_(logHtml, TEST_DOMAIN_EMOJI,   'Drive: domain emoji from domain-icon.txt in log h1');
     assert_(!logHtml.includes('DOMAIN_EMOJI'),    'Drive: DOMAIN_EMOJI placeholder replaced in log');
+    assertContains_(logHtml, '<img class="wiki-logo" src="logo.png"', 'Drive: log.html uses image wiki logo');
     Logger.log('PASS  appendLog_ completed without error');
 
     Logger.log('');

@@ -45,7 +45,7 @@ Allowed content elements: `<p>`, `<h2>`, `<h3>`, `<ul>`, `<ol>`, `<li>`, `<block
 <body>
   <header>
     <div class="header-left">
-      <span class="wiki-logo">📖</span>
+      <img class="wiki-logo" src="logo.png" alt="LLM Wiki logo">
       <a href="index.html">← <span class="domain-icon">DOMAIN_EMOJI</span> Domain Name Index</a>
     </div>
     <div class="header-right">

@@ -47,6 +47,7 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 | File | What to change it for |
 |---|---|
 | `Config.gs` | New constants, new MIME types |
+| `Assets.gs` | Embedded binary assets (e.g. the wiki logo) and the helpers that write them to Drive |
 | `DriveUtils.gs` | New Drive operations (folder creation, file copy, text/image extraction from Docs and PDFs) |
 | `LLM.gs` | Changes to API call structure, caching strategy, model selection |
 | `Wiki.gs` | Changes to HTML template, index/log format, metadata extraction |
@@ -73,15 +74,18 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 - These are read by `_extractMeta_()` in `Wiki.gs` to build `index.html`
 - Do not change meta tag names without updating `_extractMeta_()` and `SCHEMA.md`
 
-### Icons
-- Three levels: a fixed wiki logo (📖, in `.wiki-logo`), a per-domain icon (`.domain-icon`, chosen once by the LLM and cached in `domain-icon.txt` in each domain folder), and a per-page icon (`.page-icon`, chosen by the LLM and stored in `<meta name="icon">`)
+### Icons and logo
+- Three levels: a fixed wiki logo image (`logo.png`, in `.wiki-logo`), a per-domain icon (`.domain-icon`, chosen once by the LLM and cached in `domain-icon.txt` in each domain folder), and a per-page icon (`.page-icon`, chosen by the LLM and stored in `<meta name="icon">`)
+- `LOGO_PNG_BASE64_` in `Assets.gs` holds the base64-encoded logo (source: `apps_script/assets/LLM Wiki GS Logo.png`); `ensureWikiLogo_(folder)` decodes it and writes `logo.png` to a folder **only if the file doesn't already exist** — unlike `wiki.css`, it is not rewritten on every ingest
+- `ensureWikiLogo_()` is called alongside `ensureWikiCss_()`: in `ingestDomain_()` (`Ingest.gs`) for each domain's `wiki/` folder, and in `appendQueryLog_()` (`Wiki.gs`) for the knowledgebase root (so `query-log.html` can load `logo.png`)
+- To replace the logo: update `LOGO_PNG_BASE64_` in `Assets.gs`, redeploy, then delete `logo.png` from each Drive folder so it gets regenerated on the next ingest
 - `getDomainEmoji_(domainFolder)` in `Config.gs` reads `domain-icon.txt`; if the file is absent it calls `_recommendDomainEmoji_()` (one LLM call), writes the result to `domain-icon.txt`, and returns it — all subsequent calls just read the file
 - To override a domain's icon: edit or replace `domain-icon.txt` in Drive directly; the next ingest will pick up the new value
 - The domain emoji is injected into the Pass 2 prompt by `_buildPass2Prompt_()` in `Ingest.gs` — the LLM pastes it verbatim into `span.domain-icon`; it does not invent it
 - The page icon is chosen by the LLM per SCHEMA.md instructions and must match across `<meta name="icon">`, `span.page-icon` in the header, and `span.page-icon` in `<h1>`
 - `index.html` and `log.html` headers show `DOMAIN_EMOJI` as a placeholder in `INDEX_TEMPLATE`/`LOG_TEMPLATE`; `updateIndex_()` and `appendLog_()` replace it with the resolved emoji on write
 - `updateIndex_()` extracts each page's icon via `_extractMeta_(html, 'icon')` and shows it in the index table's first column; pages without the meta tag fall back to 📄
-- All icon styling (`.wiki-logo`, `.header-left`, `.header-right`, `.domain-icon`, `.page-icon`, `.icon-cell`) lives in `CSS_BASE_` — no per-page styling
+- All icon and logo styling (`.wiki-logo`, `.header-left`, `.header-right`, `.domain-icon`, `.page-icon`, `.icon-cell`) lives in `CSS_BASE_` — no per-page styling
 
 ### Prompt caching
 - `createContentCache_()` in `Gemini.gs` caches the shared prefix (schema + index + raw content) **once per ingest run**

@@ -44,6 +44,7 @@ LLM_Wiki/
 │   │   ├── archive/                 ← Processed files moved here automatically
 │   │   ├── wiki/
 │   │   │   ├── wiki.css             ← Shared stylesheet
+│   │   │   ├── logo.png             ← Wiki logo (written once by ensureWikiLogo_)
 │   │   │   ├── index.html           ← Auto-generated page catalog
 │   │   │   ├── images/              ← Images extracted from raw files
 │   │   │   └── *.html               ← Wiki pages (LLM-generated)
@@ -54,6 +55,7 @@ LLM_Wiki/
 └── apps_script/                     ← Google Apps Script source (deploy via clasp)
     ├── appsscript.json
     ├── Config.gs
+    ├── Assets.gs
     ├── Triggers.gs
     ├── DriveUtils.gs
     ├── LLM.gs
@@ -143,7 +145,7 @@ This generic error covers several distinct causes — work through steps 1–5 a
 - Step 2/3 (standard GCP project + API enabled there) only need to be done once per Apps Script project
 - After enabling/changing anything, redo step 5 — stale OAuth tokens cause the same error
 
-**If you've done all of the above and `clasp run` still briefly shows `Running script <name>` before failing with this error**, the cause is almost always that clasp's default OAuth token doesn't cover the scopes declared in `appsscript.json`'s `oauthScopes` (`drive`, `documents`, `script.external_request`, `script.scriptapp`). The Apps Script Execution API requires the token to include **every** scope in the manifest, and clasp's built-in OAuth client cannot get consent for project-specific scopes — you need to authenticate with your own OAuth client from the linked GCP project instead:
+**If you've done all of the above and `clasp run` still briefly shows `Running script <name>` before failing with this error, or fails partway through with `Exception: You do not have permission to call <Service>.<method>. Required permissions: (...)`**, the cause is that clasp's OAuth token doesn't cover the scopes declared in `appsscript.json`'s `oauthScopes` (`drive`, `documents`, `script.external_request`, `script.scriptapp`). By default, `clasp login` — even with `--creds` — requests only clasp's own fixed scope set and does **not** pick up the project manifest's `oauthScopes`. The Apps Script Execution API requires the token to include **every** scope in the manifest, so you need to authenticate with your own OAuth client from the linked GCP project, explicitly requesting the project's scopes:
 
 In the linked standard GCP project, go to **APIs & Services → OAuth consent screen** (the current Cloud Console splits this into several tabs in the left sidebar: Overview, Branding, Audience, Clients, Data Access, Verification Center, Settings):
 
@@ -151,8 +153,10 @@ In the linked standard GCP project, go to **APIs & Services → OAuth consent sc
 2. **Audience** tab — set **User type** to **External**, then scroll to **Test users** → **Add users** → add your Google account (the one that owns/has edit access to the script), and save
 3. **Clients** tab — click **Create Client** → Application type **Desktop app** → name it (e.g. `clasp`) → **Create**, then **Download JSON** from the resulting client
 4. Save the downloaded file as `apps_script/creds.json` (already gitignored — never commit this file)
-5. `npx clasp logout` then, from `apps_script/`: `npx clasp login --creds creds.json` — the consent screen this opens should list Drive, Docs, and Apps Script scopes; approve all of them
+5. `npx clasp logout` then, from `apps_script/`: `npx clasp login --creds creds.json --use-project-scopes --include-clasp-scopes` — `--use-project-scopes` requests the scopes from `appsscript.json` (Drive, Docs, external requests, triggers), and `--include-clasp-scopes` adds back the scopes clasp itself needs for the `run` call (script.projects, script.deployments, etc.). The consent screen should list Drive, Docs, and Apps Script scopes; approve all of them
 6. Retry `npx clasp run runAllTests`
+
+**If step 5 succeeds (the token now has the right scopes) but `clasp run` fails with `Exception: Permission denied while enabling APIs: drive for GCP project <number>`**, Apps Script is trying to auto-enable the Cloud API backing that scope on your linked GCP project and failing. Enable it manually: in that GCP project's **APIs & Services → Library**, search for and **Enable** the **Google Drive API** (and **Google Docs API**, for the `documents` scope). Then retry `npx clasp run runAllTests`.
 
 ### 7. Deploy the web app (for the query endpoint)
 
@@ -311,4 +315,4 @@ Runs the full pipeline on that one file, moves it to `archive/`, writes wiki pag
 - **No vector database** — the `index.html` of each domain fits in a single context window and serves as the navigation catalog; the LLM reads it to identify relevant pages before answering queries
 - **Query-time retrieval, same pattern as ingest** — answering a question reuses the index-as-catalog idea: an optional domain-detection pass narrows the search, a page-selection pass picks candidates from `index.html`, and a final pass synthesizes a cited answer from the full pages. Citations use a `cite:domain/slug` placeholder that the server resolves to a real GitHub or Drive URL — the model never has to know real URLs
 - **Append-only log** — `log.html` is never truncated; it provides a full audit trail of every ingest and lint run
-- **Emoji icons, not images** — every page carries a wiki logo (📖), a per-domain icon (chosen once by the LLM and persisted in `domain-icon.txt` inside the domain folder), and a per-page icon chosen by the LLM and stored in `<meta name="icon">`; emoji require no external assets, render natively everywhere, and stay legible in both LTR and RTL layouts. To override a domain icon, edit its `domain-icon.txt` directly in Drive
+- **Image wiki logo, emoji for domain/page icons** — every page carries a fixed wiki logo image (`logo.png`), a per-domain icon (chosen once by the LLM and persisted in `domain-icon.txt` inside the domain folder), and a per-page icon chosen by the LLM and stored in `<meta name="icon">`; emoji icons require no external assets, render natively everywhere, and stay legible in both LTR and RTL layouts. `logo.png` is written once per `wiki/` folder (and the knowledgebase root, for `query-log.html`) by `ensureWikiLogo_()` from the `LOGO_PNG_BASE64_` constant in `Assets.gs`. To override a domain icon, edit its `domain-icon.txt` directly in Drive; to replace the wiki logo, update `LOGO_PNG_BASE64_` and delete `logo.png` from Drive so it's regenerated on the next ingest

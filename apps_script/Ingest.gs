@@ -23,6 +23,7 @@ function ingestDomain_(domain, schema) {
   Logger.log(`[${domain}] ingestDomain_: start`);
   const folders  = getDomainFolders_(domain);
   ensureWikiCss_(folders.wiki);
+  ensureWikiLogo_(folders.wiki);
   const rawFiles = listFiles_(folders.raw);
   Logger.log(`[${domain}] raw/ contains ${rawFiles.length} file(s)`);
   if (rawFiles.length === 0) {

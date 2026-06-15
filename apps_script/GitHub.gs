@@ -18,10 +18,21 @@ function getGithubBranch_() {
   return PropertiesService.getScriptProperties().getProperty('GITHUB_BRANCH') || 'main';
 }
 
-// Uploads or updates a single file at repoPath (e.g. "knowledgebase/domain/wiki/page.html").
-// Fetches the existing SHA first (required by GitHub API for updates).
+// Uploads or updates a single text file at repoPath (e.g. "knowledgebase/domain/wiki/page.html").
 // Returns true on success, false on failure — errors are logged, never thrown.
 function pushFileToGithub_(repoPath, content, commitMessage) {
+  return _pushContentToGithub_(repoPath, Utilities.base64Encode(content, Utilities.Charset.UTF_8), commitMessage);
+}
+
+// Uploads or updates a single binary file (e.g. logo.png) at repoPath from a Blob.
+// Returns true on success, false on failure — errors are logged, never thrown.
+function pushBinaryFileToGithub_(repoPath, blob, commitMessage) {
+  return _pushContentToGithub_(repoPath, Utilities.base64Encode(blob.getBytes()), commitMessage);
+}
+
+// Shared implementation: fetches the existing SHA first (required by GitHub API
+// for updates), then PUTs the base64-encoded content.
+function _pushContentToGithub_(repoPath, base64Content, commitMessage) {
   const token  = getGithubToken_();
   const repo   = getGithubRepo_();
   const branch = getGithubBranch_();
@@ -44,12 +55,12 @@ function pushFileToGithub_(repoPath, content, commitMessage) {
       sha = JSON.parse(getResp.getContentText()).sha;
     }
   } catch (e) {
-    Logger.log(`pushFileToGithub_: GET ${repoPath} failed: ${e.message}`);
+    Logger.log(`_pushContentToGithub_: GET ${repoPath} failed: ${e.message}`);
   }
 
   const body = {
     message: commitMessage || `wiki: update ${repoPath}`,
-    content: Utilities.base64Encode(content, Utilities.Charset.UTF_8),
+    content: base64Content,
     branch:  branch,
   };
   if (sha) body.sha = sha;
@@ -63,13 +74,13 @@ function pushFileToGithub_(repoPath, content, commitMessage) {
     });
     const code = putResp.getResponseCode();
     if (code === 200 || code === 201) {
-      Logger.log(`pushFileToGithub_: pushed ${repoPath} (HTTP ${code})`);
+      Logger.log(`_pushContentToGithub_: pushed ${repoPath} (HTTP ${code})`);
       return true;
     }
-    Logger.log(`pushFileToGithub_: failed ${repoPath} — HTTP ${code}: ${putResp.getContentText().slice(0, 300)}`);
+    Logger.log(`_pushContentToGithub_: failed ${repoPath} — HTTP ${code}: ${putResp.getContentText().slice(0, 300)}`);
     return false;
   } catch (e) {
-    Logger.log(`pushFileToGithub_: exception for ${repoPath}: ${e.message}`);
+    Logger.log(`_pushContentToGithub_: exception for ${repoPath}: ${e.message}`);
     return false;
   }
 }
@@ -93,13 +104,21 @@ function pushIngestFilesToGithub_(domain, touchedSlugs, folders) {
     (pushFileToGithub_(repoPath, content, commitMsg) ? pushed : failed).push(filename);
   }
 
+  function pushBinaryFromFolder_(folder, filename, repoPath) {
+    const iter = folder.getFilesByName(filename);
+    if (!iter.hasNext()) return;
+    const blob = iter.next().getBlob();
+    (pushBinaryFileToGithub_(repoPath, blob, commitMsg) ? pushed : failed).push(filename);
+  }
+
   touchedSlugs.forEach(function(filename) {
     pushFromFolder_(folders.wiki, filename, `${base}/wiki/${filename}`);
   });
 
-  pushFromFolder_(folders.wiki,   'index.html', `${base}/wiki/index.html`);
-  pushFromFolder_(folders.wiki,   'wiki.css',   `${base}/wiki/wiki.css`);
-  pushFromFolder_(folders.domain, 'log.html',   `${base}/log.html`);
+  pushFromFolder_(folders.wiki,       'index.html', `${base}/wiki/index.html`);
+  pushFromFolder_(folders.wiki,       'wiki.css',   `${base}/wiki/wiki.css`);
+  pushBinaryFromFolder_(folders.wiki, 'logo.png',   `${base}/wiki/logo.png`);
+  pushFromFolder_(folders.domain,     'log.html',   `${base}/log.html`);
 
   Logger.log(
     `pushIngestFilesToGithub_: pushed [${pushed.join(', ')}]` +
