@@ -16,3 +16,4 @@ desktop.ini
 # Secrets / credentials (should never be committed)
 *.env
 *.key
+apps_script/creds.json

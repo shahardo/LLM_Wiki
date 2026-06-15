@@ -145,12 +145,15 @@ function ingestFile_(rawFile, folders, schemaText) {
   // already in the cache; only the per-page variable suffix is sent fresh.
   // ------------------------------------------------------------------
   const touchedSlugs = [];
+  const rawName      = folders.domain.getName();
+  const domainLabel  = rawName.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  const domainEmoji  = getDomainEmoji_(folders.domain);
 
   pagePlan.pages.forEach(function(page) {
     Logger.log(`ingestFile_: Pass 2 — "${page.slug}" (${page.action})`);
     try {
       const existingHtml   = readPage_(folders.wiki, page.slug);
-      const variableSuffix = _buildPass2Prompt_(page, existingHtml, imageRefs, folders.domain);
+      const variableSuffix = _buildPass2Prompt_(page, existingHtml, imageRefs, domainLabel, domainEmoji);
 
       let updatedHtml;
       if (cacheName) {
@@ -160,10 +163,10 @@ function ingestFile_(rawFile, folders, schemaText) {
           return { inlineData: { mimeType: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) } };
         });
         updatedHtml = callGeminiWithParts_(schemaText, [
-          { text: _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, folders.domain) },
+          { text: _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, domainLabel, domainEmoji) },
         ].concat(blobParts));
       } else {
-        updatedHtml = callGemini_(schemaText, _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, [], folders.domain));
+        updatedHtml = callGemini_(schemaText, _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, [], domainLabel, domainEmoji));
       }
 
       const cleanHtml = _patchUpdatedTimestamp_(_stripModelHtml_(updatedHtml));
@@ -326,14 +329,11 @@ function _buildPass1Prompt_(indexHtml, rawContent) {
   return `Current wiki index:\n${indexHtml}\n\n---\nNew source document:\n${rawContent}\n\n---\n${_getPass1Task_()}`;
 }
 
-function _buildPass2Prompt_(page, existingHtml, imageRefs, domainFolder) {
+function _buildPass2Prompt_(page, existingHtml, imageRefs, domainLabel, domainEmoji) {
   // Variable suffix for a cached call.
-  const lang        = getWikiLanguage_();
-  const action      = page.action === 'create' ? 'Create' : 'Update';
-  const rawName     = domainFolder.getName();
-  const domainLabel = rawName.replace(/_/g, ' ').replace(/\b\w/g, function(c) { return c.toUpperCase(); });
-  const domainEmoji = getDomainEmoji_(domainFolder);
-  const arrow       = isRtlLanguage_() ? '→' : '←'; // → for RTL, ← for LTR
+  const lang   = getWikiLanguage_();
+  const action = page.action === 'create' ? 'Create' : 'Update';
+  const arrow  = isRtlLanguage_() ? '→' : '←'; // → for RTL, ← for LTR
   let prompt =
     `Task: ${action} the wiki page for "${page.title}" (slug: ${page.slug}).\n` +
     `Reason: ${page.reason}\n` +
@@ -355,11 +355,11 @@ function _buildPass2Prompt_(page, existingHtml, imageRefs, domainFolder) {
   return prompt;
 }
 
-function _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, domainFolder) {
+function _buildPass2FullPrompt_(indexHtml, rawContent, page, existingHtml, imageRefs, domainLabel, domainEmoji) {
   // Self-contained version used when caching is unavailable.
   return (
     `Current wiki index:\n${indexHtml}\n\n---\n` +
     `New source document:\n${rawContent}\n\n---\n` +
-    _buildPass2Prompt_(page, existingHtml, imageRefs, domainFolder)
+    _buildPass2Prompt_(page, existingHtml, imageRefs, domainLabel, domainEmoji)
   );
 }

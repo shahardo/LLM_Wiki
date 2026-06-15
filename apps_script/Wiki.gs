@@ -260,6 +260,57 @@ function appendLog_(domainFolder, operation, source, pageSlugs, notes) {
 }
 
 // ---------------------------------------------------------------------------
+// Query log — cross-domain, lives at the knowledgebase root (see Query.gs)
+// ---------------------------------------------------------------------------
+
+const QUERY_LOG_TEMPLATE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Query Log</title>
+  <link rel="stylesheet" href="wiki.css">
+</head>
+<body>
+  <h1><span class="wiki-logo">📖</span> 🔍 Query Log</h1>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Question</th><th>Domain</th><th>Sources</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+// Appends a single <tr> row to query-log.html at the knowledgebase root.
+function appendQueryLog_(question, domain, sources, answerHtml) {
+  const root = DriveApp.getFolderById(getKnowledgebaseFolderId_());
+  if (!root.getFilesByName('wiki.css').hasNext()) ensureWikiCss_(root);
+
+  const logFile = getOrCreateFile_(root, 'query-log.html', QUERY_LOG_TEMPLATE, 'text/html');
+  let   content = readFile_(logFile);
+  const date    = new Date().toISOString();
+
+  const sourcesCell = sources.length
+    ? sources.map(function(s) {
+        return `<a href="${_esc_(s.url)}" target="_blank" rel="noopener">${_esc_(s.domain)}/${_esc_(s.slug)}</a>`;
+      }).join(', ')
+    : '(none)';
+
+  const row =
+    `      <tr>\n` +
+    `        <td>${date}</td>\n` +
+    `        <td>${_esc_(question)}</td>\n` +
+    `        <td>${_esc_(domain || 'all')}</td>\n` +
+    `        <td>${sourcesCell}</td>\n` +
+    `        <td>${_esc_(_extractSummary_(answerHtml) || '(empty)')}</td>\n` +
+    `      </tr>`;
+
+  content = content.replace(/<\/tbody>/, `${row}\n    </tbody>`);
+  logFile.setContent(content);
+}
+
+// ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
 
@@ -297,4 +348,13 @@ function _esc_(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// Inverse of _esc_ — unescapes HTML entities back to their literal characters.
+function _unesc_(str) {
+  return String(str)
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
 }

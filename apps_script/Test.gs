@@ -24,12 +24,18 @@ function runAllTests() {
   const tests = [
     _testSafeBaseName_,
     _testEsc_,
+    _testUnesc_,
     _testExtractMeta_,
     _testExtractTitle_,
     _testExtractSummary_,
     _testBuildStubPage_,
     _testBuildPass1Prompt_,
     _testBuildPass2Prompt_,
+    _testParseIndexCatalog_,
+    _testBuildStage0Prompt_,
+    _testBuildStage1Prompt_,
+    _testBuildStage2Prompt_,
+    _testResolveCitations_,
   ];
 
   let passed = 0;
@@ -137,19 +143,102 @@ function _testBuildPass1Prompt_() {
 
 function _testBuildPass2Prompt_() {
   const page = { slug: 'solar', title: 'Solar Energy', action: 'create', reason: 'new topic' };
-  const out  = _buildPass2Prompt_(page, '', []);
+  const out  = _buildPass2Prompt_(page, '', [], 'Energy Policy', '🔬');
   assertContains_(out, 'Create',       'create action present');
   assertContains_(out, 'Solar Energy', 'title present');
   assertContains_(out, 'solar',        'slug present');
-  assertContains_(out, 'Domain icon',  'domain icon instruction present');
+  assertContains_(out, 'span class="domain-icon">🔬', 'domain icon instruction present');
+  assertContains_(out, 'Energy Policy', 'domain label present');
 
   const updatePage = { slug: 'wind', title: 'Wind', action: 'update', reason: 'more data' };
-  const out2 = _buildPass2Prompt_(updatePage, '<html>existing</html>', []);
+  const out2 = _buildPass2Prompt_(updatePage, '<html>existing</html>', [], 'Energy Policy', '🔬');
   assertContains_(out2, 'Update',   'update action present');
   assertContains_(out2, 'existing', 'existing html included');
 
-  const withImages = _buildPass2Prompt_(page, '', ['images/chart.png']);
+  const withImages = _buildPass2Prompt_(page, '', ['images/chart.png'], 'Energy Policy', '🔬');
   assertContains_(withImages, 'images/chart.png', 'image ref included');
+}
+
+function _testUnesc_() {
+  const samples = ['a & b', '<tag>', '"quoted"', 'a & b <c> "d"'];
+  samples.forEach(function(s) {
+    assertEqual_(_unesc_(_esc_(s)), s, '_unesc_ round-trips _esc_ for ' + JSON.stringify(s));
+  });
+  assertEqual_(_unesc_('&amp;&lt;&gt;&quot;'), '&<>"', '_unesc_ decodes all four entities');
+}
+
+function _testParseIndexCatalog_() {
+  const indexHtml =
+    '<table><tbody>\n' +
+    '      <tr>\n' +
+    '        <td class="icon-cell">🧪</td>\n' +
+    '        <td><a href="solar-pv.html">Solar &amp; PV</a></td>\n' +
+    '        <td>concept</td>\n' +
+    '        <td>Overview of &lt;solar&gt; photovoltaics.</td>\n' +
+    '        <td>2025-01-01</td>\n' +
+    '      </tr>\n' +
+    '      <tr>\n' +
+    '        <td class="icon-cell">📄</td>\n' +
+    '        <td><a href="wind-power.html">Wind Power</a></td>\n' +
+    '        <td>entity</td>\n' +
+    '        <td>Onshore and offshore wind.</td>\n' +
+    '        <td>2025-01-02</td>\n' +
+    '      </tr>\n' +
+    '    </tbody></table>';
+
+  const catalog = _parseIndexCatalog_('energy_policy', indexHtml);
+  assertEqual_(catalog.length, 2, 'parses both rows');
+  assertEqual_(catalog[0].domain,  'energy_policy',              'row 1 domain');
+  assertEqual_(catalog[0].slug,    'solar-pv',                   'row 1 slug from href');
+  assertEqual_(catalog[0].title,   'Solar & PV',                 'row 1 title unescaped');
+  assertEqual_(catalog[0].type,    'concept',                    'row 1 type');
+  assertEqual_(catalog[0].summary, 'Overview of <solar> photovoltaics.', 'row 1 summary unescaped');
+  assertEqual_(catalog[1].slug,    'wind-power',                 'row 2 slug from href');
+  assertEqual_(catalog[1].title,   'Wind Power',                 'row 2 title');
+}
+
+function _testBuildStage0Prompt_() {
+  const catalogsByDomain = {
+    energy_policy : [{ domain: 'energy_policy',  slug: 'solar-pv',       title: 'Solar PV',       type: 'concept', summary: '...' }],
+    nuclear_energy: [{ domain: 'nuclear_energy', slug: 'reactor-safety', title: 'Reactor Safety', type: 'concept', summary: '...' }],
+  };
+  const out = _buildStage0Prompt_('What is solar power?', ['energy_policy', 'nuclear_energy'], catalogsByDomain);
+  assertContains_(out, 'Solar PV',              'includes energy_policy page titles');
+  assertContains_(out, 'Reactor Safety',        'includes nuclear_energy page titles');
+  assertContains_(out, 'What is solar power?',  'includes the question');
+  assertContains_(out, 'Return JSON only',      'contains task instruction');
+  assertContains_(out, '{"domain": null}',      'documents the cross-domain fallback');
+}
+
+function _testBuildStage1Prompt_() {
+  const catalog = [{ domain: 'energy_policy', slug: 'solar-pv', title: 'Solar PV', type: 'concept', summary: 'Overview of solar.' }];
+  const out = _buildStage1Prompt_(catalog, 'What is solar power?');
+  assertContains_(out, 'solar-pv',              'includes catalog slug');
+  assertContains_(out, 'What is solar power?',  'includes the question');
+  assertContains_(out, 'Return JSON only',      'contains task instruction');
+  assertContains_(out, String(MAX_QUERY_PAGES), 'mentions the page cap');
+}
+
+function _testBuildStage2Prompt_() {
+  const pages = [{ domain: 'energy_policy', slug: 'solar-pv', title: 'Solar PV', html: '<p>Solar info</p>' }];
+  const out = _buildStage2Prompt_('What is solar power?', pages);
+  assertContains_(out, '<!-- PAGE: energy_policy/solar-pv -->', 'includes page marker comment');
+  assertContains_(out, '<p>Solar info</p>',                     'includes page html');
+  assertContains_(out, 'What is solar power?',                  'includes the question');
+  assertContains_(out, 'cite:DOMAIN/SLUG',                       'documents the citation format');
+  assertContains_(out, '<blockquote>',                           'lists allowed elements');
+}
+
+function _testResolveCitations_() {
+  const html =
+    '<p>Solar is growing. <a href="cite:energy_policy/solar-pv">Solar PV</a> and ' +
+    '<a href="cite:energy_policy/unmapped">Other</a>.</p>';
+  const urlMap = { 'energy_policy/solar-pv': 'https://github.com/owner/repo/blob/main/knowledgebase/energy_policy/wiki/solar-pv.html' };
+
+  const out = _resolveCitations_(html, urlMap);
+  assertContains_(out, '<a href="https://github.com/owner/repo/blob/main/knowledgebase/energy_policy/wiki/solar-pv.html" target="_blank" rel="noopener">',
+                   'mapped citation resolved to real URL with target/rel');
+  assertContains_(out, '<a href="cite:energy_policy/unmapped">', 'unmapped citation left unchanged');
 }
 
 // ---------------------------------------------------------------------------
@@ -339,6 +428,15 @@ function runDriveTests() {
     assertContains_(indexHtml, '<td>entity</td>',     'Drive: type column populated for old-entity');
     assertContains_(indexHtml, '<td>2024-06-01</td>', 'Drive: updated column populated for old-entity');
     Logger.log('PASS  updateIndex_ completed without error and produced correct output');
+
+    // ---- 2b. _buildCatalogForDomain_: parses the index.html we just wrote ----
+    const catalog = _buildCatalogForDomain_(_TEST_DOMAIN_);
+    assertEqual_(catalog.length, 2, 'Drive: catalog has one entry per wiki page');
+    const titles = catalog.map(function(c) { return c.title; });
+    assert_(titles.indexOf('Test Concept') !== -1, 'Drive: catalog includes Test Concept');
+    assert_(titles.indexOf('Old Entity') !== -1,    'Drive: catalog includes Old Entity');
+    catalog.forEach(function(c) { assertEqual_(c.domain, _TEST_DOMAIN_, 'Drive: catalog entry domain'); });
+    Logger.log('PASS  _buildCatalogForDomain_ parses index.html');
 
     // ---- 3. appendLog_: must not throw; domain emoji must replace placeholder ----
     appendLog_(folders.domain, 'TEST', 'test.txt', ['test-concept.html'], 'drive test run');

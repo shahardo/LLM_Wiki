@@ -13,6 +13,8 @@ const GROQ_GENERATE_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const INGEST_TRIGGER_MINUTES = 5;
 const LINT_TRIGGER_HOUR      = 2; // 2 AM in the script's time zone
 
+const MAX_QUERY_PAGES = 5; // cap on Stage 1 page selections per query (see Query.gs)
+
 // Returns the list of domain names by reading subfolders of the knowledgebase root.
 // No hardcoded list — add a folder in Drive and it's automatically picked up.
 function getDomains_() {
@@ -79,6 +81,13 @@ function getSchemaFileId_() {
   const id = PropertiesService.getScriptProperties().getProperty('SCHEMA_FILE_ID');
   if (!id) throw new Error('SCHEMA_FILE_ID not set in Script Properties.');
   return id;
+}
+
+// Optional shared secret for the query endpoint (see Query.gs). Unlike other
+// accessors this does NOT throw — an unset key means the endpoint is
+// unauthenticated and callable by anyone with the deployed URL.
+function getQueryApiKey_() {
+  return PropertiesService.getScriptProperties().getProperty('QUERY_API_KEY') || null;
 }
 
 // Returns the target output language for wiki pages.

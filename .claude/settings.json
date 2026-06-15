@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npx clasp *)"
+      "Bash(npx clasp *)",
+      "Bash(cat *)",
+      "Read(*)"
     ]
   }
 }

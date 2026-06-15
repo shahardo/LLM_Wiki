@@ -33,7 +33,9 @@ knowledgebase/<domain>/wiki/          Wiki.gs     (readPage_, writePage_, update
 knowledgebase/<domain>/log.html       DriveUtils.gs (Drive helpers)
 knowledgebase/<domain>/               Gemini.gs   (REST calls + context caching)
   lint-contradictions.html            Config.gs   (constants + Script Properties)
+knowledgebase/query-log.html    ◄──   Query.gs    (doGet/doPost — on demand)
 SCHEMA.md  ←── Gemini prompt schema   Triggers.gs (setupTriggers / teardownTriggers)
+                external HTTP request ──────────────────────────►  Query.gs
 ```
 
 All secrets and Drive folder IDs live in **Apps Script Script Properties** — never in source files.
@@ -51,6 +53,7 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 | `Ingest.gs` | Changes to ingest flow, prompt construction, image handling |
 | `GitHub.gs` | Changes to GitHub push logic, commit message format, which files are uploaded |
 | `Lint.gs` | Changes to lint passes or Lint Modify operations |
+| `Query.gs` | Changes to the query endpoint, retrieval/answer prompts, domain detection, citation resolution, query auth/logging |
 | `SCHEMA.md` | Changes to how Gemini should behave — edit this when prompts need updating |
 
 ---
@@ -93,6 +96,18 @@ All secrets and Drive folder IDs live in **Apps Script Script Properties** — n
 ### Global scope in Apps Script
 All `.gs` files share a single global scope. Helper functions with a trailing underscore (`_`) are module-private by convention but are technically accessible everywhere. Do not add a second definition of any function.
 
+### Query endpoint (`Query.gs`)
+- The catalog is built by parsing `<tr>` rows out of each domain's `index.html` via `_parseIndexCatalog_()` — **not** by reading every wiki page — one Drive read per domain via `_buildCatalogForDomain_()`
+- Three LLM stages, in order:
+  1. **Stage 0 — domain detection** (`_detectDomain_()`): runs only when the caller didn't pass a `domain`, and is skipped entirely when there's only one domain total. Reuses the catalogs already built for Stage 1 (page titles only — no extra Drive reads). May return `null`, in which case the search stays cross-domain — this is intended behavior for questions that span multiple domains
+  2. **Stage 1 — page selection** (`_selectRelevantPages_()`): picks up to `MAX_QUERY_PAGES` (Config.gs) pages from the catalog; results are validated against the catalog
+  3. **Stage 2 — answer composition** (`_composeAnswer_()`): reads the selected pages' full HTML and writes a cited answer
+- Citations use the `cite:DOMAIN/SLUG` placeholder convention — the model never sees real URLs. `_resolveCitations_()` (pure) rewrites `<a href="cite:...">` using a precomputed `urlMap`; `_sourceUrl_()` builds each URL (GitHub blob URL if `GITHUB_REPO` is set, else a Drive file URL)
+- `getQueryApiKey_()` (Config.gs) is **non-throwing** — an exception to the usual "accessors throw when required-and-missing" convention. An unset `QUERY_API_KEY` means the endpoint is unauthenticated
+- `_domainIconForForm_()` (Query.gs) is deliberately separate from `getDomainEmoji_()` — it only reads `domain-icon.txt` if present and never calls the LLM or writes to Drive, so rendering the query form (a GET request) has no side effects
+- `query-log.html` lives at the `knowledgebase/` **root** (not per-domain, since queries can span domains), append-only via `appendQueryLog_()` in `Wiki.gs`; `wiki.css` is copied to the root the first time it's created
+- Most of `Query.gs` is pure and unit-tested in `runAllTests()`: `_parseIndexCatalog_`, `_buildStage0Prompt_`/`_buildStage1Prompt_`/`_buildStage2Prompt_`, `_resolveCitations_`. Drive-dependent wrappers (`_buildCatalogForDomain_`, `_sourceUrl_`, `answerQuery_`) are exercised via `runDriveTests()` / `debugAnswerQuery_()`
+
 ---
 
 ## Lint Modify operations (Pass 3)
@@ -116,6 +131,8 @@ npx clasp push
 ```
 
 After pushing, trigger installation is preserved — no need to re-run `setupTriggers()` unless triggers were deleted.
+
+`clasp push` updates the project's saved code (used by `clasp run` and the Apps Script editor) but does **not** update the live web app (`/exec`) URL used by `Query.gs` — that requires `npx clasp deploy` (first run creates a deployment; subsequent runs need `npx clasp deploy --deploymentId <id>`, find the ID with `npx clasp deployments`). See README.md §Setup 7.
 
 To test a single domain manually, call `ingestDomain_('energy_policy', getSchemaText_())` or `lintDomain_('energy_policy', getSchemaText_())` directly from the Apps Script editor.
 
